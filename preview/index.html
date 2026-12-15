@@ -414,7 +414,7 @@ function receipt(){
  ${r.simple?`<section class="card"><h2>${ht('people','<span class="req">分給誰</span>')} <small>選多人＝平分</small></h2>
   <div class="chips${bad('who')}">${t.members.map(m=>`<button class="chip ${r.items[0].who.includes(m.id)?'on':''}" data-who="0:${m.id}">${av(m)}${esc(m.name)}</button>`).join('')}<button class="chip txt ${r.items[0].who.length===t.members.length?'on':''}" data-whoall="0">全員</button></div>
   ${er('who')}
-  ${r.items[0].who.length>1&&r.total?`<div class="small muted" style="margin-top:8px">${r.items[0].who.length} 人平分，每人約 ${yen(r.total/r.items[0].who.length)}</div>`:''}
+  ${r.items[0].who.length>1&&r.total?subLine(a.per[0]):''}
   <button class="btn ghost block" data-act="toDetail" style="margin-top:12px">${I.plus}改成逐項記帳（有好幾個品項時）</button>
  </section>`:`
  <section class="card"><h2>${ht('list','品項')} <small>點人頭勾選，選多人＝平分</small></h2>
@@ -424,7 +424,7 @@ function receipt(){
    <div class="it-amt">${a.part[k]?`<small style="text-decoration:line-through">${yen(it.price)}</small><b>${yen(a.eff[k])}</b>`:`<b>${yen(it.price)}</b>`}<small>≈ ${ntR(r,a.eff[k])}</small></div></div>
    <div class="chips ${it.who.length||cntOf(it)?'':'unas'}">${t.members.map(m=>`<button class="chip ${cmp?'ic':''} ${it.who.includes(m.id)?'on':''}" data-who="${k}:${m.id}" aria-label="${esc(m.name)}" title="${esc(m.name)}">${av(m)}<span class="cn">${esc(m.name)}</span></button>`).join('')}<button class="chip txt ${it.who.length===t.members.length?'on':''}" data-whoall="${k}">全員</button></div>
    ${it.qty>1&&it.who.length>1?qtyBox(r,it,k,a):''}
-   ${!cntOf(it)&&it.who.length>1?`<div class="small muted" style="margin-top:6px">${it.who.length} 人平分，每人約 ${yen(a.adj[k]/it.who.length)}</div>`:''}</div>`).join('')}
+   ${it.who.length>1?subLine(a.per[k]):''}</div>`).join('')}
   <button class="btn ghost block" data-act="addItem" style="margin-top:8px">${I.plus}新增品項</button>
  </section>`}
  ${r.simple?'':`<section class="card"><h2>${ht('calc','金額核對')}</h2><div class="sum">
@@ -511,6 +511,7 @@ function sheet(html,bind){
   if(dy>110||(dy>30&&v>.6))close();else{sh.style.transition='transform .2s';sh.style.transform='';s.style.background=''}});
  document.body.appendChild(s);bind&&bind(s,close);
 }
+function endErr(el){if(!el)return;const box=el.closest('.dfield'),f=box.closest('.field');f.querySelector('.errtxt')?.remove();box.classList.add('bad');const m=document.createElement('small');m.className='errtxt';m.textContent='結束日期不能早於開始日期，已改成同一天';f.appendChild(m)}
 function need(root,list){root.querySelectorAll('.inp.bad').forEach(e=>e.classList.remove('bad'));root.querySelectorAll('.errtxt').forEach(e=>e.remove());let first=null;
  list.forEach(([el,msg])=>{if(!el)return;const box=el.type==='date'?el.closest('.dfield'):el;box.classList.add('bad');const m=document.createElement('small');m.className='errtxt';m.textContent=msg;(box.closest('.field')||box.parentElement).appendChild(m);first=first||box});
  if(first){first.scrollIntoView({block:'center',behavior:'smooth'});toast('還有欄位需要填寫')}return !first}
@@ -524,7 +525,7 @@ function tripSheet(){
  <div class="row2"><div class="field"><span class="req">開始</span>${dateField('id="ntS"','',false)}</div><div class="field"><span>結束</span>${dateField('id="ntE"','',false)}</div></div>
  <button class="btn pri block" id="ntGo">建立</button>`,(s,c)=>{
   s.querySelectorAll('[data-pick]').forEach(b=>b.onclick=()=>{S.cur=b.dataset.pick;save();c();go('home')});
-  {const a=s.querySelector('#ntS'),b=s.querySelector('#ntE');a.addEventListener('change',()=>{b.min=a.value;if(b.value&&b.value<a.value){b.value=a.value;b.dispatchEvent(new Event('change',{bubbles:true}))}})}
+  {const a=s.querySelector('#ntS'),b=s.querySelector('#ntE');const chk=()=>{b.min=a.value;if(a.value&&b.value&&b.value<a.value){b.value=a.value;const sp=b.parentElement.querySelector('.dtxt');if(sp)sp.textContent=fmtDay(b.value,false);endErr(b)}};a.addEventListener('change',chk);b.addEventListener('change',chk)}
   s.querySelector('#ntGo').onclick=()=>{const n=s.querySelector('#ntN').value.trim();const ms=s.querySelector('#ntM').value.split(/[,，、\s]+/).filter(Boolean);
    if(!need(s,[!n&&[s.querySelector('#ntN'),'請填寫旅程名稱'],!ms.length&&[s.querySelector('#ntM'),'至少要有一位成員'],!s.querySelector('#ntS').value&&[s.querySelector('#ntS'),'請選擇開始日期']].filter(Boolean)))return;
    const today=new Date().toISOString().slice(0,10);
@@ -532,10 +533,11 @@ function tripSheet(){
    const t={id:uid(),name:n,start:st,end:en<st?st:en,members:ms.map((x,i)=>({id:uid(),name:x,color:COLORS[i%COLORS.length]})),receipts:[],repaid:[],rate:newRate()};
    S.trips.push(t);S.cur=t.id;save();c();go('home');toast('已建立「'+n+'」')}});
 }
+function subLine(per){per=per||{};const L=trip().members.filter(m=>per[m.id]).map(m=>`${esc(m.name)} ${yen(per[m.id])}`);return L.length?`<div class="small muted" style="margin-top:8px">每人小計：${L.join('・')}</div>`:''}
 function qtyBox(r,it,k,a){const c=it.cnt||{},used=Object.values(c).reduce((x,y)=>x+(y||0),0),on=!!cntOf(it),full=used>=it.qty;
  const rows=[...trip().members.filter(m=>it.who.includes(m.id)).map(m=>({id:m.id,m,name:m.name})),{id:'_sh',name:'一起平分',sh:1}];
  return `<div class="qbox"><div class="small muted" style="margin:8px 0 4px">${on?`依份數分：已分 ${used} / ${it.qty} 份${used<it.qty?` <b class="neg">（還有 ${it.qty-used} 份沒分）</b>`:''}`:`共 ${it.qty} 份，還沒分份數前先平分；不同人買的話用 ＋／－ 分份數`}</div>
- ${rows.map(x=>`<div class="qrow${x.sh?' sh':''}">${x.sh?`<span class="shav">${HI.people}</span>`:av(x.m,24)}<span class="f">${esc(x.name)}${!x.sh&&on&&(a.per[k]||{})[x.id]?` <span class="muted small">${yen(a.per[k][x.id])}</span>`:''}${x.sh?` <span class="muted small">（${it.who.length} 人平均分）</span>`:''}</span><button class="qb" data-cnt="${k}:${x.id}:-1" ${(c[x.id]||0)<=0?'disabled':''} aria-label="${esc(x.name)} 少一份">−</button><b class="qn">${c[x.id]||0}</b><button class="qb" data-cnt="${k}:${x.id}:1" ${full?'disabled':''} aria-label="${esc(x.name)} 多一份">＋</button></div>`).join('')}</div>`}
+ ${rows.map(x=>`<div class="qrow${x.sh?' sh':''}">${x.sh?`<span class="shav">${HI.people}</span>`:av(x.m,24)}<span class="f">${esc(x.name)}${x.sh?` <span class="muted small">（${it.who.length} 人平均分）</span>`:''}</span><button class="qb" data-cnt="${k}:${x.id}:-1" ${(c[x.id]||0)<=0?'disabled':''} aria-label="${esc(x.name)} 少一份">−</button><b class="qn">${c[x.id]||0}</b><button class="qb" data-cnt="${k}:${x.id}:1" ${full?'disabled':''} aria-label="${esc(x.name)} 多一份">＋</button></div>`).join('')}</div>`}
 function adjSheet(i){
  const r=ui.draft,t=trip(),x=i==null?{label:'折價券',amt:0,items:null}:r.adjust[i],sel=new Set(adjIds(x)||[]);
  sheet(`<h3>${i==null?'新增':'編輯'}折價券／折扣／服務費</h3>
@@ -902,10 +904,8 @@ document.addEventListener('change',e=>{
  if(el.id==='mRate'){const v=parseFloat(el.value);if(v>0&&v<1){t.rate.manual=v;save();toast('匯率已更新')}else toast('請輸入像 0.2050 這樣的數字');return}
  if(el.id==='tName'){t.name=el.value.trim()||t.name;save();return}
  if(el.id==='wName'){ui.w.name=el.value;return}
- if(el.id==='wS'){ui.w.start=el.value;if(ui.w.end&&ui.w.end<el.value)ui.w.end=el.value;render();return}
- if(el.id==='wE'){ui.w.end=el.value;render();return}
- if(el.id==='tStart'){if(el.value){t.start=el.value;if(t.end<t.start)t.end=t.start;save();render()}return}
- if(el.id==='tEnd'){if(el.value){t.end=el.value<t.start?t.start:el.value;save();render()}return}
+ if(el.id==='wS'||el.id==='wE'){ui.w[el.id==='wS'?'start':'end']=el.value;const fix=ui.w.start&&ui.w.end&&ui.w.end<ui.w.start;if(fix)ui.w.end=ui.w.start;render();if(fix)endErr($('#wE'));return}
+ if(el.id==='tStart'||el.id==='tEnd'){if(el.value){t[el.id==='tStart'?'start':'end']=el.value;const fix=t.end<t.start;if(fix)t.end=t.start;save();render();if(fix)endErr($('#tEnd'))}return}
  if(el.id==='gKey'){S.settings.key=el.value.trim();save();toast('金鑰已存在這支手機');return}
  if(el.id==='gFast'){S.settings.fastModel=el.value;save();return}
  if(el.id==='gCareful'){S.settings.carefulModel=el.value;save();return}
