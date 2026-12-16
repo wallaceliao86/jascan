@@ -135,7 +135,10 @@ textarea.inp{min-height:110px;font-size:13px;font-family:ui-monospace,Menlo,mono
 .chip.ic{padding:3px}.chip.ic .cn{display:none}.chip.ic.on::after{display:none}.chip.ic.on{box-shadow:0 0 0 1.5px var(--pri)}
 .adjl{display:flex;align-items:flex-start;gap:6px}
 .adjl.sub{padding-left:18px}
-.tcard{display:flex;gap:10px;align-items:flex-start;width:100%;text-align:left;background:none;border:0;padding:0;color:inherit;font:inherit}.tcard .f{flex:1;display:flex;flex-direction:column;gap:2px}.tcard .f b{font-size:17px}.tcard small{color:var(--mute);font-size:13px}.tcard .st{font-size:12px}.tcard .rt{display:flex;align-items:center;gap:8px;white-space:nowrap}.tcard .chev{font-size:14px}
+.chev{display:inline-grid;place-items:center;vertical-align:middle;color:var(--mute);transition:transform .2s}.chev svg{width:16px;height:16px}.chev.up{transform:rotate(180deg)}
+.chev.anim{animation:chDn .2s}.chev.up.anim{animation:chUp .2s}@keyframes chUp{from{transform:rotate(0)}to{transform:rotate(180deg)}}@keyframes chDn{from{transform:rotate(180deg)}to{transform:rotate(0)}}
+details.disc>summary{list-style:none;cursor:pointer;display:flex;align-items:center;gap:6px}details.disc>summary::-webkit-details-marker{display:none}details.disc[open]>summary .chev{transform:rotate(180deg)}
+.tcard{display:flex;gap:10px;align-items:flex-start;width:100%;text-align:left;background:none;border:0;padding:0;color:inherit;font:inherit}.tcard .f{flex:1;display:flex;flex-direction:column;gap:2px}.tcard .f b{font-size:17px}.tcard small{color:var(--mute);font-size:13px}.tcard .st{font-size:12px}.tcard .rt{display:flex;align-items:center;gap:8px;white-space:nowrap}
 .paysum{display:flex;flex-wrap:wrap;align-items:center;gap:2px 10px;padding:4px 0}.paysum .nm{display:inline-flex;align-items:center;gap:6px;flex:1}.paysum small{flex-basis:100%;padding-left:28px;font-size:12px}
 .delx{width:24px;height:24px;border-radius:50%;background:var(--card2);color:var(--mute);display:grid;place-items:center;flex:none;margin-top:1px}
 .delx svg{width:14px;height:14px}
@@ -395,7 +398,7 @@ function home(){
   ${c.maybeN?`<p class="small muted" style="margin:0 0 10px">另有 ${c.maybeN} 張可能可退（約 ${money(c.maybeAmt)}）待確認，尚未計入。</p>`:''}`:''}
   ${c.xf.length?c.xf.map((x,i)=>`<div class="xfer"><div class="who">${av(mem(x.from))}<b>${esc(mem(x.from).name)}</b><span class="muted">${I.arrow}</span>${av(mem(x.to))}<b>${esc(mem(x.to).name)}</b></div>
    <div style="text-align:right"><div class="amt">${money(x.amt)}</div>${c.estN?'<small class="muted" style="display:block;font-size:12px">含預估退稅</small>':''}<button class="btn sm ghost" data-repay="${x.from}:${x.to}" style="margin-top:4px">標記已還</button></div></div>`).join(''):`<p class="muted small" style="margin:0">大家已經打平，沒有人欠錢。</p>`}
-  ${t.repaid.length?`<details style="margin-top:10px"><summary class="small muted">已還款紀錄（${t.repaid.length}）</summary>${t.repaid.map((p,i)=>`<div class="setrow"><div class="f small">${esc(mem(p.from).name)} 已還 ${esc(mem(p.to).name)} ${money(ui.cur==='JPY'?p.amt:p.amt*(t.rate.manual||p.rate||B.T.avg))}${p.date?`<small>${p.date.slice(5).replace('-','/')}</small>`:''}</div><button class="btn sm ghost" data-unrepay="${i}">復原</button></div>`).join('')}</details>`:''}
+  ${t.repaid.length?`<details style="margin-top:10px" class="disc"><summary class="small muted">已還款紀錄（${t.repaid.length}）${chev(false)}</summary>${t.repaid.map((p,i)=>`<div class="setrow"><div class="f small">${esc(mem(p.from).name)} 已還 ${esc(mem(p.to).name)} ${money(ui.cur==='JPY'?p.amt:p.amt*(t.rate.manual||p.rate||B.T.avg))}${p.date?`<small>${p.date.slice(5).replace('-','/')}</small>`:''}</div><button class="btn sm ghost" data-unrepay="${i}">復原</button></div>`).join('')}</details>`:''}
  </section>
  <section class="card"><h2>${ht('people','每個人的帳')} <small>${ui.cur==='JPY'?'日圓':'新台幣'}</small></h2>
   <table class="ptable"><thead><tr><th>成員</th><th>已付</th><th>應負擔</th><th>差額</th></tr></thead><tbody>
@@ -453,7 +456,7 @@ function receipt(){
  ${r.simple?'':`<section class="card"><h2>${ht('calc','金額核對')}</h2><div class="sum">
   <span>品項加總</span><span class="r">${yen(isum)}</span>
   ${(()=>{const L=r.adjust.map((x,i)=>[x,i]),IA=L.filter(([x])=>(adjIds(x)||[]).length),WA=L.filter(([x])=>!(adjIds(x)||[]).length),row=([x,i])=>{const ids=adjIds(x)||[],its=ids.map(id=>r.items.find(y=>y.id===id)).filter(Boolean);return `<span class="adjl${ids.length?' sub':''}"><button class="delx" data-deladj="${i}" aria-label="刪除 ${esc(x.label)}">${I.close}</button><button data-editadj="${i}" style="text-align:left">${esc(x.label)} <span class="muted">${I.edit}</span><small class="muted" style="display:block;font-size:12px">${its.length?'只算在：'+its.map(y=>esc(y.zh||y.ja)).join('、'):'整張收據，依每人金額比例分攤'}</small></button></span><span class="r ${x.amt<0?'okc':''}">${x.amt<0?'−':'+'}${yen(Math.abs(x.amt))}</span>`},IS=IA.reduce((v,[x])=>v+x.amt,0);
-   return (IA.length?`<span class="adjl"><button data-act="adjOpen" style="text-align:left" aria-expanded="${!!ui.adjOpen}">${IA.every(([x])=>x.amt<0)?'品項折扣':'品項折扣／加價'} ${IA.length} 筆 <span class="muted">${ui.adjOpen?'▾':'▸'}</span><small class="muted" style="display:block;font-size:12px">已算進上面各品項的價格${ui.adjOpen?'':'，點開可查看或修改'}</small></button></span><span class="r ${IS<0?'okc':''}">${IS<0?'−':'+'}${yen(Math.abs(IS))}</span>`+(ui.adjOpen?IA.map(row).join(''):''):'')+WA.map(row).join('')})()}
+   return (IA.length?`<span class="adjl"><button data-act="adjOpen" style="text-align:left" aria-expanded="${!!ui.adjOpen}">${IA.every(([x])=>x.amt<0)?'品項折扣':'品項折扣／加價'} ${IA.length} 筆 ${chev(ui.adjOpen,'adj')}<small class="muted" style="display:block;font-size:12px">已算進上面各品項的價格${ui.adjOpen?'':'，點開可查看或修改'}</small></button></span><span class="r ${IS<0?'okc':''}">${IS<0?'−':'+'}${yen(Math.abs(IS))}</span>`+(ui.adjOpen?IA.map(row).join(''):''):'')+WA.map(row).join('')})()}
   <span style="grid-column:1/-1"><button class="btn sm ghost" data-act="addAdj">${I.plus}折價券／折扣／服務費</button></span>
   <span class="tot">這張收據合計</span><span class="r tot">${yen(r.total)}</span>
  </div>
@@ -480,7 +483,7 @@ function tax(){
  ${rs.map(r=>{const a=allocate(r),R=refInfo(r,a),others=[...new Set(r.items.flatMap(i=>i.who))].filter(w=>w!==a.pm),op=!!ui.tOpen[r.id];return `<section class="card">
   <button class="tcard" data-topen="${r.id}" aria-expanded="${op}"><span class="f"><b>${esc(r.store)}</b><small>${fmtDate(r.date)}・${esc(mem(a.pm).name)} 付款・未稅 ${yen(a.pretax)}</small>
    <small class="st">物品 <span data-cc="${r.id}">${r.items.filter(i=>i.carry).length}</span>/${r.items.length} 已勾・領取人 ${esc(mem(R.to).name)}・${r.taxFree==='maybe'?'待確認':R.got==null?'還沒領':R.got===0?'沒退成':'已領到'}</small></span>
-   <span class="rt">${r.taxFree==='yes'?(R.got!=null?`<b class="okc">已領 ${yen(R.got)}</b>`:`<b class="okc">約退 ${yen(R.est)}</b>`):'<span class="tag warn">待確認</span>'}<span class="muted chev">${op?'▾':'▸'}</span></span></button>
+   <span class="rt">${r.taxFree==='yes'?(R.got!=null?`<b class="okc">已領 ${yen(R.got)}</b>`:`<b class="okc">約退 ${yen(R.est)}</b>`):'<span class="tag warn">待確認</span>'}${chev(op,'t'+r.id)}</span></button>
   ${op?`<div style="margin-top:10px">
   ${refBox(r,a,R)}
   ${others.length?`<div class="note warn" style="margin-bottom:10px">${I.info}<div>這筆裡有 ${others.map(o=>esc(mem(o).name)).join('、')} 的東西，出境時要跟 ${esc(mem(a.pm).name)} 一起帶上，否則整筆不能退。</div></div>`:''}
@@ -565,6 +568,7 @@ function tripSheet(){
    const t={id:uid(),name:n,start:st,end:en<st?st:en,members:ms.map((x,i)=>({id:uid(),name:x,color:COLORS[i%COLORS.length]})),receipts:[],repaid:[],rate:newRate()};
    S.trips.push(t);S.cur=t.id;save();c();go('home');toast('已建立「'+n+'」')}});
 }
+const chev=(open,key)=>`<span class="chev${open?' up':''}${key&&ui.flip===key?' anim':''}" aria-hidden="true">${I.down}</span>`;
 function refBox(r,a,R){const t=trip(),src=R.got!=null?R.gp:R.ep,ms=t.members.filter(m=>src[m.id]);
  return ms.length>1?`<div class="small" style="margin:-4px 0 10px">${R.got!=null?'實際領到，每人分到':'這張每人約退'}：${ms.map(m=>`${esc(m.name)} <b class="okc">${yen(src[m.id])}</b>`).join('・')}</div>`:''}
 function refGetBox(r,a,R){const t=trip(),maybe=r.taxFree==='maybe';
@@ -896,7 +900,7 @@ document.addEventListener('click',e=>{
  if(d.wrm!==undefined){ui.w.members.splice(+d.wrm,1);render();return}
  if(d.mode){S.settings.mode=d.mode;save();render();return}
  if(d.tf){r.taxFree=d.tf;render();return}
- if(d.topen){ui.tOpen[d.topen]=!ui.tOpen[d.topen];render();return}
+ if(d.topen){ui.tOpen[d.topen]=!ui.tOpen[d.topen];ui.flip='t'+d.topen;render();ui.flip=null;return}
  if(d.rmode){t.refundMode=d.rmode;save();render();return}
  if(d.tfok){const x=t.receipts.find(y=>y.id===d.tfok);x.taxFree='yes';save();render();toast('已改成可退稅');return}
  if(d.refto){const [id,m]=d.refto.split(':');t.receipts.find(y=>y.id===id).refTo=m;save();render();return}
@@ -925,7 +929,7 @@ document.addEventListener('click',e=>{
   case 'addAdj':adjSheet(null);break;
   case 'fixDiff':r.adjust.push({label:'其他調整（零頭差異）',amt:r.printed-r.total,items:null});syncManual();render();toast('已加入差額調整');break;
   case 'tAll':{const rs=trip().receipts.filter(r=>r.taxFree==='yes'||r.taxFree==='maybe'),all=rs.every(r=>ui.tOpen[r.id]);rs.forEach(r=>ui.tOpen[r.id]=!all);render();break}
-  case 'adjOpen':ui.adjOpen=!ui.adjOpen;render();break;
+  case 'adjOpen':ui.adjOpen=!ui.adjOpen;ui.flip='adj';render();ui.flip=null;break;
   case 'addItem':r.items.push({id:uid(),ja:'',zh:'',note:'',qty:1,price:0,tax:10,who:[]});itemSheet(r.items.length-1);break;
   case 'saveRcpt':{if(r.simple&&r.items[0]){r.items[0].zh=r.store.trim()||r.items[0].zh}fixTotal(r);const pay=r.payers.reduce((s,p)=>s+(+p.amt||0),0);
    const err={};if(!(r.store.trim()||r.storeJa.trim()))err.store=r.simple?'請填寫名稱，例如「計程車」':'請填寫店名';if(r.total<=0)err.amount='金額要大於 0';if(r.simple&&!r.items[0].who.length)err.who='請選擇要分給誰';
