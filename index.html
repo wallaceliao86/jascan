@@ -134,6 +134,8 @@ textarea.inp{min-height:110px;font-size:13px;font-family:ui-monospace,Menlo,mono
 .chip.txt.on::after{display:none}
 .chip.ic{padding:3px}.chip.ic .cn{display:none}.chip.ic.on::after{display:none}.chip.ic.on{box-shadow:0 0 0 1.5px var(--pri)}
 .adjl{display:flex;align-items:flex-start;gap:6px}
+.adjl.sub{padding-left:18px}
+.paysum{display:flex;flex-wrap:wrap;align-items:center;gap:2px 10px;padding:4px 0}.paysum .nm{display:inline-flex;align-items:center;gap:6px;flex:1}.paysum small{flex-basis:100%;padding-left:28px;font-size:12px}
 .delx{width:24px;height:24px;border-radius:50%;background:var(--card2);color:var(--mute);display:grid;place-items:center;flex:none;margin-top:1px}
 .delx svg{width:14px;height:14px}
 .qbox{background:var(--card2);border-radius:12px;padding:2px 10px 8px;margin-top:8px}
@@ -244,7 +246,7 @@ const fixTotal=r=>{r.total=Math.max(0,r.items.reduce((a,i)=>a+(+i.price||0),0)+r
 let S=load()||{cur:null,trips:[],settings:{v1Ready:true},v:1};
 // a coupon read as an item with a negative price becomes a discount on the item printed just above it
 function negToAdj(r){if(!r.items.some(i=>i.price<0))return;const keep=[];r.items.forEach(i=>{if(i.price<0){const prev=keep[keep.length-1];r.adjust.push({label:(i.zh||i.ja||'折扣')+(i.ja&&i.zh&&i.ja!==i.zh?'（'+i.ja+'）':''),amt:i.price,items:prev?[prev.id]:null})}else keep.push(i)});r.items=keep}
-const migrate=()=>{S.settings=Object.assign({key:'',cur:'JPY',mode:'fast'},S.settings||{});{const st=S.settings;if(st.model){if(/lite/.test(st.model))st.fastModel=st.fastModel||st.model;else st.carefulModel=st.carefulModel||st.model;delete st.model}if(st.models&&!st.models.some(m=>/lite/.test(m)))st.models=[...st.models.slice(0,4)]}S.trips.forEach(t=>t.receipts.forEach(r=>{if(r.printed===undefined)r.printed=r.manual?null:r.total;negToAdj(r);r.adjust.forEach(a=>{if(a.item!==undefined){a.items=a.item?[a.item]:null;delete a.item}});if(!r.rate&&(t.rate.auto||S.settings.rateAuto))r.rate=t.rate.auto||S.settings.rateAuto;fixTotal(r)}))};migrate();
+const migrate=()=>{S.settings=Object.assign({key:'',cur:'JPY',mode:'fast'},S.settings||{});{const st=S.settings;if(st.model){if(/lite/.test(st.model))st.fastModel=st.fastModel||st.model;else st.carefulModel=st.carefulModel||st.model;delete st.model}if(st.models&&!st.models.some(m=>/lite/.test(m)))st.models=[...st.models.slice(0,4)]}S.trips.forEach(t=>t.receipts.forEach(r=>{if(r.printed===undefined)r.printed=r.manual?null:r.total;negToAdj(r);r.adjust.forEach(a=>{if(a.item!==undefined){a.items=a.item?[a.item]:null;delete a.item}});if(!r.rate&&(t.rate.auto||S.settings.rateAuto))r.rate=t.rate.auto||S.settings.rateAuto;if(r.claimed&&r.refGot==null)r.refGot='est';delete r.claimed;fixTotal(r)}))};migrate();
 const ui={view:'home',cur:(S.settings&&S.settings.cur)||'JPY',draft:null,photos:[],back:'home',from:null};
 const trip=()=>S.trips.find(t=>t.id===S.cur)||S.trips[0];
 const newRate=()=>({auto:S.settings.rateAuto||null,updated:S.settings.rateUpdated||null,manual:null});
@@ -288,27 +290,42 @@ function allocate(r){
  // 1) discounts tied to items change those items' prices (split by their amounts); 2) whole-receipt coupons/charges are spread by each item's net amount
  const part=itemParts(r),eff=r.items.map((i,k)=>Math.max(0,i.price+part[k]));
  const adj=spread(r.total,eff);
- const sh={},ref={},shRaw={},per=[],pm=mainPayer(r);let unas=0,refund=0,pretax=0;
+ const sh={},ref={},shRaw={},per=[],pe=[],pm=mainPayer(r);let unas=0,refund=0,pretax=0;const elig=r.taxFree==='yes'||r.taxFree==='maybe',dfs=r.taxFree==='dfs';
  const give=(o,id,v)=>o[id]=(o[id]||0)+v;
  const split=(o,v,it,who,cnt)=>{const out={};if(cnt){const ids=who,w=cntW(it,ids);spread(v,w).forEach((x,j)=>{if(!x)return;give(o,ids[j],x);out[ids[j]]=(out[ids[j]]||0)+x})}
   else{const base=Math.floor(v/who.length);who.forEach(w=>{give(o,w,base);out[w]=(out[w]||0)+base});give(o,pm,v-base*who.length);out[pm]=(out[pm]||0)+v-base*who.length}return out};
  r.items.forEach((it,k)=>{
   const a=adj[k],cnt=cntOf(it),who=it.who.length?it.who:[pm];if(!cnt&&!it.who.length)unas++;
-  per[k]=split(sh,a,it,who,cnt);split(shRaw,Math.max(0,it.price),it,who,cnt);
-  const tx=Math.round(a*it.tax/(100+it.tax));pretax+=a-tx;
-  if(r.taxFree==='yes'){refund+=tx;split(ref,tx,it,who,cnt)}
+  per[k]=split(sh,a,it,who,cnt);pe[k]=split({},eff[k],it,who,cnt);split(shRaw,Math.max(0,it.price),it,who,cnt);
+  const tr=dfs?0:(+it.tax||0),tx=Math.round(a*tr/(100+tr));
+  if(dfs)pretax+=a;else if(tr>0)pretax+=a-tx;
+  if(elig&&tx){refund+=tx;split(ref,tx,it,who,cnt)}
  });
  const disc={};for(const k in shRaw)disc[k]=shRaw[k]-(sh[k]||0);
- return {adj,eff,part,per,sh,ref,disc,unas,refund,pretax,pm};
+ const whole={};per.forEach((o,k)=>{for(const m in o)whole[m]=(whole[m]||0)+o[m]-((pe[k]||{})[m]||0);for(const m in pe[k]||{})if(!(m in o))whole[m]=(whole[m]||0)-pe[k][m]});
+ const itemsNet={};pe.forEach(o=>{for(const m in o)itemsNet[m]=(itemsNet[m]||0)+o[m]});
+ return {adj,eff,part,per,pe,sh,ref,disc,whole,itemsNet,unas,refund,pretax,pm};
 }
+const refTo=(r,a)=>r.refTo&&trip().members.some(m=>m.id===r.refTo)?r.refTo:a.pm;
+// a receipt's refund: estimate per person, and the actual amount (split by the estimate) once received
+function refInfo(r,a){a=a||allocate(r);const est=a.refund,ep=a.ref,to=refTo(r,a);let got=null,gp=null;
+ if(r.refGot!=null){got=r.refGot==='est'?est:Math.max(0,+r.refGot||0);const ids=Object.keys(ep).filter(k=>ep[k]>0);gp={};
+  if(ids.length)spread(got,ids.map(k=>ep[k])).forEach((v,j)=>gp[ids[j]]=v);else if(got)gp[to]=got}
+ return {est,ep,got,gp,to}}
 function calc(t,cur='JPY'){
  const paid={},owed={};t.members.forEach(m=>{paid[m.id]=0;owed[m.id]=0});
- let total=0,totalJ=0,unas=0,refEst=0,refGot=0,tf=0;
+ let total=0,totalJ=0,unas=0,refEst=0,refGot=0,tf=0,pendN=0,pendAmt=0,estN=0,estAmt=0,maybeN=0,maybeAmt=0;const mode=t.refundMode==='est'?'est':'wait';
+ const rp={est:{},got:{},pend:{}},addp=(o,src,f)=>{for(const k in src)o[k]=(o[k]||0)+src[k]*f};
  t.receipts.forEach(r=>{
   const a=allocate(r),f=cur==='TWD'?rateOf(r):1;total+=r.total*f;totalJ+=r.total;unas+=a.unas;
   r.payers.forEach(p=>paid[p.m]=(paid[p.m]||0)+p.amt*f);
   for(const k in a.sh)owed[k]=(owed[k]||0)+a.sh[k]*f;
-  if(r.taxFree==='yes'){tf++;refEst+=a.refund*f;if(r.claimed){refGot+=a.refund*f;paid[a.pm]-=a.refund*f;for(const k in a.ref)owed[k]-=a.ref[k]*f}}
+  if(r.taxFree==='yes'||r.taxFree==='maybe'){const R=refInfo(r,a),yes=r.taxFree==='yes';let amt=0,pp=null;
+   if(yes){tf++;refEst+=R.est*f;addp(rp.est,R.ep,f)}
+   if(R.got!=null){amt=R.got;pp=R.gp;refGot+=amt*f;addp(rp.got,R.gp,f)}
+   else if(yes){addp(rp.pend,R.ep,f);if(mode==='est'){amt=R.est;pp=R.ep;estN++;estAmt+=R.est*f}else{pendN++;pendAmt+=R.est*f}}
+   else{maybeN++;maybeAmt+=R.est*f}
+   if(pp&&amt){paid[R.to]=(paid[R.to]||0)-amt*f;for(const k in pp)owed[k]=(owed[k]||0)-pp[k]*f}}
  });
  const avg=totalJ?(cur==='TWD'?total/totalJ:1):(cur==='TWD'?rate():1);
  const net={};t.members.forEach(m=>net[m.id]=Math.round(paid[m.id]-owed[m.id]));
@@ -317,7 +334,7 @@ function calc(t,cur='JPY'){
  cr.sort((a,b)=>b[1]-a[1]);db.sort((a,b)=>b[1]-a[1]);
  const xf=[];let i=0,j=0;
  while(i<db.length&&j<cr.length){const v=Math.min(db[i][1],cr[j][1]);if(v>0)xf.push({from:db[i][0],to:cr[j][0],amt:v});db[i][1]-=v;cr[j][1]-=v;if(!db[i][1])i++;if(!cr[j][1])j++}
- return {paid,owed,net,total,unas,refEst,refGot,tf,xf,avg,cur};
+ return {paid,owed,net,total,unas,refEst,refGot,tf,xf,avg,cur,mode,pendN,pendAmt,estN,estAmt,maybeN,maybeAmt,rp};
 }
 const both=t=>{const J=calc(t,'JPY'),T=calc(t,'TWD');return {J,T,c:ui.cur==='JPY'?J:T,o:ui.cur==='JPY'?T:J,oc:ui.cur==='JPY'?'TWD':'JPY'}};
 const pairAmt=(c,from,to,fallback)=>{const x=c.xf.find(y=>y.from===from&&y.to===to);return x?x.amt:fallback};
@@ -371,15 +388,19 @@ function home(){
   <div class="sub">≈ ${fo(o.total)}・${t.rate.manual?`整趟匯率 1 円 ≈ NT$${(+t.rate.manual).toFixed(4)}`:`依每張收據當天匯率（平均 ${B.T.avg.toFixed(4)}）`}</div>
   <div class="row"><span class="pill">${t.receipts.length} 張收據</span>${c.tf?`<span class="pill">可退稅預估 ${money(c.refEst)}</span>`:''}${c.unas?`<span class="pill" style="background:rgba(245,165,36,.35)">${c.unas} 個品項未分配</span>`:''}</div></section>
  <section class="card"><h2>${ht('swap','誰該給誰')} <button class="btn sm soft" data-act="shareImg">產生結算圖片</button></h2>
+  ${c.tf||c.maybeN?`<div class="seg" role="group" aria-label="結算方式" style="margin:0 0 10px;width:100%"><button data-rmode="wait" class="${c.mode==='wait'?'on':''}" style="flex:1">等退完稅再結算</button><button data-rmode="est" class="${c.mode==='est'?'on':''}" style="flex:1">先用預估退稅結算</button></div>
+  ${c.pendN?`<div class="note warn" style="margin:0 0 10px">${I.info}<div>還有 ${c.pendN} 張收據的退稅（約 ${money(c.pendAmt)}）尚未計入。可以等退完稅後再結算，或改成先用預估金額結算。</div></div>`:''}
+  ${c.estN?`<div class="note info" style="margin:0 0 10px">${I.info}<div>含預估退稅：${c.estN} 張收據（約 ${money(c.estAmt)}）先用預估金額計算，實際領到後可能小幅變動。</div></div>`:''}
+  ${c.maybeN?`<p class="small muted" style="margin:0 0 10px">另有 ${c.maybeN} 張可能可退（約 ${money(c.maybeAmt)}）待確認，尚未計入。</p>`:''}`:''}
   ${c.xf.length?c.xf.map((x,i)=>`<div class="xfer"><div class="who">${av(mem(x.from))}<b>${esc(mem(x.from).name)}</b><span class="muted">${I.arrow}</span>${av(mem(x.to))}<b>${esc(mem(x.to).name)}</b></div>
-   <div style="text-align:right"><div class="amt">${money(x.amt)}</div><button class="btn sm ghost" data-repay="${x.from}:${x.to}" style="margin-top:4px">標記已還</button></div></div>`).join(''):`<p class="muted small" style="margin:0">大家已經打平，沒有人欠錢。</p>`}
+   <div style="text-align:right"><div class="amt">${money(x.amt)}</div>${c.estN?'<small class="muted" style="display:block;font-size:12px">含預估退稅</small>':''}<button class="btn sm ghost" data-repay="${x.from}:${x.to}" style="margin-top:4px">標記已還</button></div></div>`).join(''):`<p class="muted small" style="margin:0">大家已經打平，沒有人欠錢。</p>`}
   ${t.repaid.length?`<details style="margin-top:10px"><summary class="small muted">已還款紀錄（${t.repaid.length}）</summary>${t.repaid.map((p,i)=>`<div class="setrow"><div class="f small">${esc(mem(p.from).name)} 已還 ${esc(mem(p.to).name)} ${money(ui.cur==='JPY'?p.amt:p.amt*(t.rate.manual||p.rate||B.T.avg))}${p.date?`<small>${p.date.slice(5).replace('-','/')}</small>`:''}</div><button class="btn sm ghost" data-unrepay="${i}">復原</button></div>`).join('')}</details>`:''}
  </section>
  <section class="card"><h2>${ht('people','每個人的帳')} <small>${ui.cur==='JPY'?'日圓':'新台幣'}</small></h2>
   <table class="ptable"><thead><tr><th>成員</th><th>已付</th><th>應負擔</th><th>差額</th></tr></thead><tbody>
   ${t.members.map(m=>{const n=c.paid[m.id]-c.owed[m.id];return `<tr><td><span class="nm">${av(m,26)}${esc(m.name)}</span></td><td>${money(c.paid[m.id])}</td><td>${money(c.owed[m.id])}</td><td class="${n>0?'pos':n<0?'neg':''}"><b>${n>0?'+':''}${n<0?'−':''}${money(Math.abs(n))}</b></td></tr>`}).join('')}
   </tbody></table><p class="small muted" style="margin:8px 0 0">差額 + 是別人要還你，− 是你要付給別人（尚未扣掉已還款）。</p></section>
- ${c.tf?`<button class="card" data-go="tax" style="display:flex;gap:12px;align-items:center;width:100%;text-align:left"><span class="tile" style="background:var(--ok-soft);color:var(--ok)">${I.tax}</span><span style="flex:1"><b>退稅</b><span class="small muted" style="display:block">${c.tf} 張收據可退・預估 ${money(c.refEst)}${c.refGot?`・已領 ${money(c.refGot)}`:''}</span></span>${I.arrow}</button>`:''}
+ ${c.tf||c.maybeN?`<button class="card" data-go="tax" style="display:flex;gap:12px;align-items:center;width:100%;text-align:left"><span class="tile" style="background:var(--ok-soft);color:var(--ok)">${I.tax}</span><span style="flex:1"><b>退稅</b><span class="small muted" style="display:block">${c.tf} 張收據可退・預估 ${money(c.refEst)}${c.refGot?`・已領 ${money(c.refGot)}`:''}${c.maybeN?`・${c.maybeN} 張待確認`:''}</span></span>${I.arrow}</button>`:''}
  <section class="card"><h2>${ht('rcpt','收據')} <button class="btn sm ghost" data-act="manual">${I.plus}手動記一筆</button></h2>
   ${Object.keys(days).length?Object.entries(days).map(([d,rs])=>`<div class="day">${fmtDate(d)}</div>`+rs.map(r=>{const a=allocate(r);return `<button class="rc" data-open="${r.id}"><span class="tile">${I.rcpt}</span><span class="mid"><b>${esc(r.store)}</b><span>${esc(r.storeJa)}・${r.time}・${r.payers.map(p=>esc(mem(p.m).name)).join('＋')} 付</span></span><span class="rt"><b>${ui.cur==='JPY'?yen(r.total):ntR(r,r.total)}</b>${r.taxFree==='yes'?`<span class="tag ok">${r.claimed?'已退稅':'可退稅'}</span>`:r.taxFree==='maybe'?'<span class="tag warn">可能可退</span>':''} ${a.unas?`<span class="tag warn">${a.unas} 項未分配</span>`:''}</span></button>`}).join('')).join(''):`<div class="empty">${I.rcpt}<div>還沒有收據，按下方的掃描開始。</div></div>`}
  </section>
@@ -415,7 +436,7 @@ function receipt(){
  ${r.simple?`<section class="card"><h2>${ht('people','<span class="req">分給誰</span>')} <small>選多人＝平分</small></h2>
   <div class="chips${bad('who')}">${t.members.map(m=>`<button class="chip ${r.items[0].who.includes(m.id)?'on':''}" data-who="0:${m.id}">${av(m)}${esc(m.name)}</button>`).join('')}<button class="chip txt ${r.items[0].who.length===t.members.length?'on':''}" data-whoall="0">全員</button></div>
   ${er('who')}
-  ${r.items[0].who.length>1&&r.total?subLine(a.per[0]):''}
+  ${r.items[0].who.length>1&&r.total?subLine(a.pe[0]):''}
   <button class="btn ghost block" data-act="toDetail" style="margin-top:12px">${I.plus}改成逐項記帳（有好幾個品項時）</button>
  </section>`:`
  <section class="card"><h2>${ht('list','品項')} <small>點人頭勾選，選多人＝平分</small></h2>
@@ -425,37 +446,42 @@ function receipt(){
    <div class="it-amt">${a.part[k]?`<small style="text-decoration:line-through">${yen(it.price)}</small><b>${yen(a.eff[k])}</b>`:`<b>${yen(it.price)}</b>`}<small>≈ ${ntR(r,a.eff[k])}</small></div></div>
    <div class="chips ${it.who.length||cntOf(it)?'':'unas'}">${t.members.map(m=>`<button class="chip ${cmp?'ic':''} ${it.who.includes(m.id)?'on':''}" data-who="${k}:${m.id}" aria-label="${esc(m.name)}" title="${esc(m.name)}">${av(m)}<span class="cn">${esc(m.name)}</span></button>`).join('')}<button class="chip txt ${it.who.length===t.members.length?'on':''}" data-whoall="${k}">全員</button></div>
    ${it.qty>1&&it.who.length>1?qtyBox(r,it,k,a):''}
-   ${it.who.length>1?subLine(a.per[k]):''}</div>`).join('')}
+   ${it.who.length>1?subLine(a.pe[k]):''}</div>`).join('')}
   <button class="btn ghost block" data-act="addItem" style="margin-top:8px">${I.plus}新增品項</button>
  </section>`}
  ${r.simple?'':`<section class="card"><h2>${ht('calc','金額核對')}</h2><div class="sum">
   <span>品項加總</span><span class="r">${yen(isum)}</span>
-  ${r.adjust.map((x,i)=>{const ids=adjIds(x)||[],its=ids.map(id=>r.items.find(y=>y.id===id)).filter(Boolean);return `<span class="adjl"><button class="delx" data-deladj="${i}" aria-label="刪除 ${esc(x.label)}">${I.close}</button><button data-editadj="${i}" style="text-align:left">${esc(x.label)} <span class="muted">${I.edit}</span><small class="muted" style="display:block;font-size:12px">${its.length?'只算在：'+its.map(y=>esc(y.zh||y.ja)).join('、'):'整張收據，依每人金額比例分攤'}</small></button></span><span class="r ${x.amt<0?'okc':''}">${x.amt<0?'−':'+'}${yen(Math.abs(x.amt))}</span>`}).join('')}
+  ${(()=>{const L=r.adjust.map((x,i)=>[x,i]),IA=L.filter(([x])=>(adjIds(x)||[]).length),WA=L.filter(([x])=>!(adjIds(x)||[]).length),row=([x,i])=>{const ids=adjIds(x)||[],its=ids.map(id=>r.items.find(y=>y.id===id)).filter(Boolean);return `<span class="adjl${ids.length?' sub':''}"><button class="delx" data-deladj="${i}" aria-label="刪除 ${esc(x.label)}">${I.close}</button><button data-editadj="${i}" style="text-align:left">${esc(x.label)} <span class="muted">${I.edit}</span><small class="muted" style="display:block;font-size:12px">${its.length?'只算在：'+its.map(y=>esc(y.zh||y.ja)).join('、'):'整張收據，依每人金額比例分攤'}</small></button></span><span class="r ${x.amt<0?'okc':''}">${x.amt<0?'−':'+'}${yen(Math.abs(x.amt))}</span>`},IS=IA.reduce((v,[x])=>v+x.amt,0);
+   return (IA.length?`<span class="adjl"><button data-act="adjOpen" style="text-align:left" aria-expanded="${!!ui.adjOpen}">${IA.every(([x])=>x.amt<0)?'品項折扣':'品項折扣／加價'} ${IA.length} 筆 <span class="muted">${ui.adjOpen?'▾':'▸'}</span><small class="muted" style="display:block;font-size:12px">已算進上面各品項的價格${ui.adjOpen?'':'，點開可查看或修改'}</small></button></span><span class="r ${IS<0?'okc':''}">${IS<0?'−':'+'}${yen(Math.abs(IS))}</span>`+(ui.adjOpen?IA.map(row).join(''):''):'')+WA.map(row).join('')})()}
   <span style="grid-column:1/-1"><button class="btn sm ghost" data-act="addAdj">${I.plus}折價券／折扣／服務費</button></span>
   <span class="tot">這張收據合計</span><span class="r tot">${yen(r.total)}</span>
  </div>
  <div class="setrow" style="border-top:1px solid var(--line);margin-top:10px"><span class="f small">紙本收據上印的合計<small>${r.manual?'選填：填上可以幫你核對有沒有漏記':'用來核對 AI 有沒有漏讀'}</small></span><input class="inp" inputmode="numeric" data-f="printed" value="${hasP?r.printed:''}" placeholder="—" style="width:120px;text-align:right;min-height:38px;padding:6px 10px"></div>
  ${hasP?`<div class="note ${diff?'warn':'ok'}" style="margin:10px 0 0">${I.info}<div>${diff?`和紙本合計<b>${diff>0?'多了':'少了'} ${yen(Math.abs(diff))}</b>。可能有品項漏記、讀錯，或少了折扣。對照紙本修正品項；如果確定只是零頭差異，可以<button class="btn sm ghost" data-act="fixDiff" style="margin-top:6px">把差額記成「其他調整」</button>`:'和紙本合計對上了。'}</div></div>`:''}
- ${r.adjust.length&&Object.values(a.disc).some(v=>v)?`<div class="small" style="margin-top:10px"><div class="muted" style="margin-bottom:4px">折扣／加收，每個人分到：</div><div class="chips">${t.members.filter(m=>a.disc[m.id]).map(m=>`<span class="chip plain">${av(m)}${esc(m.name)} ${a.disc[m.id]>0?'−':'+'}${yen(Math.abs(a.disc[m.id]))}</span>`).join('')}</div></div>`:''}</section>
+ ${payBox(r,a)}</section>
  ${er('amount')}</section>`}
  ${r.simple?'':`<section class="card"><h2>${ht('tax','退稅')}</h2>
-  <div class="seg" role="group" style="margin-bottom:8px">${[['yes','可退稅'],['maybe','可能可退'],['no','不適用']].map(([v,l])=>`<button data-tf="${v}" class="${r.taxFree===v?'on':''}">${l}</button>`).join('')}</div>
-  <p class="small muted" style="margin:0">未稅金額 ${yen(a.pretax)}（門檻 ¥5,000）${r.taxFree==='yes'?`・預估可退 <b class="okc">${yen(a.refund)}</b>`:''}${r.taxFree==='maybe'?(a.pretax>=5000?'・金額有達標，但看不出是否辦了免稅手續，請確認結帳時有沒有出示護照。':'・未稅金額還沒到 ¥5,000，同一天同一家店的其他收據可能可以合併計算，請詢問店家。'):''}</p>
+  <div class="seg" role="group" style="margin-bottom:8px">${[['yes','可退稅'],['maybe','可能可退'],['no','不適用'],['dfs','免稅店']].map(([v,l])=>`<button data-tf="${v}" class="${r.taxFree===v?'on':''}">${l}</button>`).join('')}</div>
+  <p class="small muted" style="margin:0">${r.taxFree==='dfs'?'免稅店的價格已經不含消費稅，這張不會出現在退稅頁。':`未稅金額 ${yen(a.pretax)}（門檻 ¥5,000）`}${r.taxFree==='yes'?`・預估可退 <b class="okc">${yen(a.refund)}</b>`:''}${r.taxFree==='maybe'?(a.pretax>=5000?'・金額有達標，但看不出是否辦了免稅手續，請確認結帳時有沒有出示護照。':'・未稅金額還沒到 ¥5,000，同一天同一家店的其他收據可能可以合併計算，請詢問店家。'):''}</p>
  </section>`}
  <p class="small muted" style="text-align:center;margin:0 0 12px">台幣換算：1 円 ≈ NT$${rateOf(r).toFixed(4)}${t.rate.manual?'（整趟匯率）':r.rate?'（存檔當天匯率）':'（今天匯率，存檔後固定）'}</p>
  <div class="sticky">${r._new?'':`<button class="btn danger" data-act="delRcpt">刪除</button>`}<button class="btn pri block" style="flex:1" data-act="saveRcpt">${r._new?'存進帳本':'儲存'}</button></div>`;
 }
 function tax(){
- const t=trip(),rs=t.receipts.filter(r=>r.taxFree!=='no'),B=both(t),c=B.c;
+ const t=trip(),rs=t.receipts.filter(r=>r.taxFree==='yes'||r.taxFree==='maybe'),B=both(t),c=B.c,P=c.rp,ms=t.members.filter(m=>P.est[m.id]||P.got[m.id]);
+ const pl=(o,id)=>Math.round(o[id]||0);
  return `<div class="hdr"><button class="icb" data-go="home" aria-label="返回">${I.back}</button><h1>退稅</h1><span class="icb"></span></div>
- <section class="card" style="display:flex;gap:16px;align-items:center"><span class="tile" style="background:var(--ok-soft);color:var(--ok);width:52px;height:52px">${I.tax}</span><div><div class="small muted">預估可退稅總額</div><div style="font-size:28px;font-weight:700">${money(c.refEst)}</div><div class="small muted">≈ ${inCur(B.oc,B.o.refEst)}・已領 ${money(c.refGot)}</div></div></section>
+ <section class="card"><div style="display:flex;gap:16px;align-items:center"><span class="tile" style="background:var(--ok-soft);color:var(--ok);width:52px;height:52px">${I.tax}</span><div><div class="small muted">預估可退稅總額</div><div style="font-size:28px;font-weight:700">${money(c.refEst)}</div><div class="small muted">≈ ${inCur(B.oc,B.o.refEst)}・已領 ${money(c.refGot)}</div></div></div>
+ ${ms.length?`<table class="ptable" style="margin-top:12px"><thead><tr><th>每人退稅</th><th>預估可退</th><th>已領到</th><th>還沒領到</th></tr></thead><tbody>${ms.map(m=>`<tr><td><span class="nm">${av(m,24)}${esc(m.name)}</span></td><td>${money(pl(P.est,m.id))}</td><td class="pos">${money(pl(P.got,m.id))}</td><td>${money(pl(P.pend,m.id))}</td></tr>`).join('')}</tbody></table>
+ <p class="small muted" style="margin:8px 0 0">每個品項的退稅算給負責那個品項的人；實際領到的金額，依每人的預估比例分配。${c.maybeN?`另有 ${c.maybeN} 張「可能可退」待確認，沒有算在表格裡。`:''}</p>`:''}</section>
  <div class="note info">${I.info}<div>2026/11/1 起的新制：結帳先付含稅價，出境時再退。<b>同一筆購買的東西出境時要全部帶在身上</b>，少一件整筆都不能退；消耗品出境前不能拆開；購買後 90 天內要出境。</div></div>
- ${rs.map(r=>{const a=allocate(r),others=[...new Set(r.items.flatMap(i=>i.who))].filter(w=>w!==a.pm);return `<section class="card">
-  <h2><span>${esc(r.store)}<small style="display:block">${fmtDate(r.date)}・${esc(mem(a.pm).name)} 付款・未稅 ${yen(a.pretax)}</small></span>${r.taxFree==='yes'?`<span class="okc" style="white-space:nowrap">退 ${yen(a.refund)}</span>`:'<span class="tag warn">待確認</span>'}</h2>
+ ${rs.map(r=>{const a=allocate(r),R=refInfo(r,a),others=[...new Set(r.items.flatMap(i=>i.who))].filter(w=>w!==a.pm);return `<section class="card">
+  <h2><span>${esc(r.store)}<small style="display:block">${fmtDate(r.date)}・${esc(mem(a.pm).name)} 付款・未稅 ${yen(a.pretax)}</small></span>${r.taxFree==='yes'?(R.got!=null?`<span class="okc" style="white-space:nowrap">已領 ${yen(R.got)}</span>`:`<span class="okc" style="white-space:nowrap">約退 ${yen(R.est)}</span>`):'<span class="tag warn">待確認</span>'}</h2>
+  ${refBox(r,a,R)}
   ${others.length?`<div class="note warn" style="margin-bottom:10px">${I.info}<div>這筆裡有 ${others.map(o=>esc(mem(o).name)).join('、')} 的東西，出境時要跟 ${esc(mem(a.pm).name)} 一起帶上，否則整筆不能退。</div></div>`:''}
   <div class="small muted" style="margin-bottom:2px">出境時要帶在身上的物品：</div>
   ${r.items.map((it,k)=>`<label class="chk"><input type="checkbox" data-carry="${r.id}:${k}" ${it.carry?'checked':''}><span class="f">${esc(it.zh)}<small>${esc(it.ja)}・${it.who.map(w=>esc(mem(w).name)).join('、')||'未分配'}</small></span></label>`).join('')}
-  ${r.taxFree==='yes'?`<div class="toggle" style="border-top:1px solid var(--line);margin-top:6px"><span>已領到退稅<small class="muted" style="display:block;font-size:12px">打開後，退稅金會依品項退回給負責的人</small></span><label class="sw"><input type="checkbox" data-claim="${r.id}" ${r.claimed?'checked':''}><i></i></label></div>`:''}
+  ${refGetBox(r,a,R)}
  </section>`}).join('')||'<div class="empty">目前沒有可退稅的收據。</div>'}
  <section class="card"><h2>${ht('plane','出境時怎麼退')}</h2><ol class="list small" style="margin:0;padding-left:20px">
   <li>到機場報到<b>之前</b>，先到出境大廳的海關機台，或用 Visit Japan Web 辦理。</li>
@@ -494,7 +520,7 @@ function settings(){
   <div class="setrow"><span class="f">清除所有資料<small>刪除所有旅程和收據，金鑰和設定會保留</small></span><button class="btn sm danger" data-act="wipe">清除</button></div>
  </section>
  ${PREVIEW?`<section class="card"><h2>${ht('box','試用版')}</h2><p class="small muted" style="margin-top:0">這是試用版，資料和正式版分開存放，在這裡怎麼改都不會影響正式版的帳。</p><button class="btn ghost block" data-act="copyProd">把正式版的資料複製過來測試</button></section>`:''}
- <p class="demo">JaScan 版本 1.1.0</p>`;
+ <p class="demo">JaScan 版本 1.2.0</p>`;
 }
 
 /* ---------- sheets, toast ---------- */
@@ -534,6 +560,22 @@ function tripSheet(){
    const t={id:uid(),name:n,start:st,end:en<st?st:en,members:ms.map((x,i)=>({id:uid(),name:x,color:COLORS[i%COLORS.length]})),receipts:[],repaid:[],rate:newRate()};
    S.trips.push(t);S.cur=t.id;save();c();go('home');toast('已建立「'+n+'」')}});
 }
+function refBox(r,a,R){const t=trip(),src=R.got!=null?R.gp:R.ep,ms=t.members.filter(m=>src[m.id]);
+ return ms.length?`<div class="small" style="margin:-4px 0 10px">${R.got!=null?'實際領到，每人分到':'這張每人約退'}：${ms.map(m=>`${esc(m.name)} <b class="okc">${yen(src[m.id])}</b>`).join('・')}</div>`:''}
+function refGetBox(r,a,R){const t=trip(),maybe=r.taxFree==='maybe';
+ return `<div style="border-top:1px solid var(--line);margin-top:8px;padding-top:10px">
+ ${maybe?`<div class="note warn" style="margin:0 0 10px">${I.info}<div>看不出這張有沒有辦免稅手續。結帳時有出示護照、收據上有「免税」字樣，就按確認。<button class="btn sm pri" data-tfok="${r.id}" style="margin-top:8px">確認有辦免稅</button></div></div>`:''}
+ <div class="small muted" style="margin-bottom:6px">退稅領取人（誰拿到這筆錢）</div>
+ <div class="chips">${t.members.map(m=>`<button class="chip ${R.to===m.id?'on':''}" data-refto="${r.id}:${m.id}">${av(m)}${esc(m.name)}</button>`).join('')}</div>
+ <div class="setrow" style="margin-top:8px"><span class="f small">實際領到<small>${R.got==null?`還沒領到・預估 ${yen(R.est)}`:R.got===0?'這張沒退成，不再算進預估':`已領到 ${yen(R.got)}`}</small></span>
+  <input class="inp" inputmode="numeric" data-refgot="${r.id}" value="${R.got==null?'':R.got}" placeholder="${yen(R.est)}" aria-label="實際領到的退稅" style="width:110px;text-align:right;min-height:38px;padding:6px 10px"></div>
+ <div style="display:flex;gap:8px;margin-top:8px">${R.got==null?`<button class="btn sm soft" data-refest="${r.id}">照預估金額</button>`:`<button class="btn sm ghost" data-refclr="${r.id}">改回還沒領</button>`}</div></div>`}
+function payBox(r,a){const t=trip(),WA=r.adjust.filter(x=>!(adjIds(x)||[]).length),wl=WA.length===1?WA[0].label:'整張收據的加減',hasW=WA.length&&Object.values(a.whole).some(v=>v),
+ ms=t.members.filter(m=>a.sh[m.id]),sg=v=>(v<0?'−':'＋')+yen(Math.abs(v));if(!ms.length||!r.total)return '';
+ return `<div class="small" style="margin-top:12px;border-top:1px solid var(--line);padding-top:10px">
+ ${hasW?`<div class="muted" style="margin-bottom:6px">${esc(wl)}，每人分到：${ms.filter(m=>a.whole[m.id]).map(m=>`${esc(m.name)} ${sg(a.whole[m.id])}`).join('・')}</div>`:''}
+ <div style="font-weight:600;margin-bottom:4px">每人應付</div>
+ ${ms.map(m=>`<div class="paysum"><span class="nm">${av(m,22)}${esc(m.name)}</span><b>${yen(a.sh[m.id])}</b>${hasW&&a.whole[m.id]?`<small class="muted">品項 ${yen(a.itemsNet[m.id]||0)} ${a.whole[m.id]<0?'−':'＋'} ${esc(WA.length===1?WA[0].label:'整張加減')} ${yen(Math.abs(a.whole[m.id]))}</small>`:''}</div>`).join('')}</div>`}
 function subLine(per){per=per||{};const L=trip().members.filter(m=>per[m.id]).map(m=>`${esc(m.name)} ${yen(per[m.id])}`);return L.length?`<div class="small muted" style="margin-top:8px">每人小計：${L.join('・')}</div>`:''}
 function qtyBox(r,it,k,a){const c=it.cnt||{},used=Object.values(c).reduce((x,y)=>x+(y||0),0),on=!!cntOf(it),full=used>=it.qty;
  const rows=[...trip().members.filter(m=>it.who.includes(m.id)).map(m=>({id:m.id,m,name:m.name})),{id:'_sh',name:'一起平分',sh:1}];
@@ -565,7 +607,7 @@ function itemSheet(k){
  <div class="row2"><label class="field"><span class="req">金額（日圓，含數量）</span><input class="inp" id="eP" inputmode="numeric" placeholder="0" value="${it.price||''}"></label>
  <label class="field"><span>數量（份）</span><input class="inp" id="eQ" inputmode="numeric" placeholder="1" value="${it.qty>1?it.qty:''}"></label></div>
  <div class="row2">
- <label class="field" style="grid-column:1/-1"><span>稅率</span><select class="inp" id="eT"><option value="10" ${it.tax===10?'selected':''}>10%（一般）</option><option value="8" ${it.tax===8?'selected':''}>8%（食品飲料）</option></select></label></div>
+ <label class="field" style="grid-column:1/-1"><span>稅率</span><select class="inp" id="eT"><option value="10" ${it.tax===10?'selected':''}>10%（一般）</option><option value="8" ${it.tax===8?'selected':''}>8%（食品飲料）</option><option value="0" ${it.tax===0?'selected':''}>0%（不課稅：西瓜卡押金與儲值、郵票、禮券等）</option></select></label></div>
  <div style="display:flex;gap:10px"><button class="btn danger" id="eDel">刪除品項</button><button class="btn pri" style="flex:1" id="eOk">完成</button></div>`,(s,c)=>{
   s.querySelector('#eOk').onclick=()=>{const zq=s.querySelector('#eZh'),jq=s.querySelector('#eJa'),pq=s.querySelector('#eP');if(!need(s,[!(zq.value.trim()||jq.value.trim())&&[zq,'請填寫品項名稱'],!(parseInt(pq.value.replace(/\D/g,''))>0)&&[pq,'金額要大於 0']].filter(Boolean)))return;it.zh=s.querySelector('#eZh').value.trim();it.ja=s.querySelector('#eJa').value.trim();it.note=s.querySelector('#eNote').value.trim();it.price=parseInt(s.querySelector('#eP').value.replace(/\D/g,''))||0;it.qty=Math.max(1,parseInt(s.querySelector('#eQ').value.replace(/\D/g,''))||1);if(it.qty<2)delete it.cnt;it.tax=+s.querySelector('#eT').value;syncManual();c();render()};
   s.querySelector('#eDel').onclick=()=>{c();ask(`刪除「${esc(it.zh||it.ja||'這個品項')}」？`,'刪除',()=>{r.adjust=r.adjust.map(x=>{const ids=adjIds(x);if(!ids)return x;const left=ids.filter(id=>id!==it.id);return left.length?{label:x.label,amt:x.amt,items:left}:null}).filter(Boolean);r.items.splice(k,1);syncManual();render()},true)};
@@ -575,7 +617,7 @@ function syncManual(r=ui.draft){fixTotal(r)}
 function openReceipt(r,isNew){ui.draft=clone(r);ui.draft._new=!!isNew;ui.from=ui.view;go('receipt')}
 function newDraft(manual){
  const t=trip(),today=new Date().toISOString().slice(0,10);
- return {id:uid(),storeJa:'',store:'',date:today,time:new Date().toTimeString().slice(0,5),payers:[{m:t.members[0].id,amt:0}],adjust:[],total:0,printed:null,taxFree:'no',claimed:false,photos:0,manual,simple:!!manual,
+ return {id:uid(),storeJa:'',store:'',date:today,time:new Date().toTimeString().slice(0,5),payers:[{m:t.members[0].id,amt:0}],adjust:[],total:0,printed:null,taxFree:'no',refGot:null,photos:0,manual,simple:!!manual,
   items:[{id:uid(),ja:'',zh:'',note:'',qty:1,price:0,tax:10,who:t.members.map(m=>m.id)}]};
 }
 /* ---------- AI: read the receipt with Gemini ---------- */
@@ -602,14 +644,14 @@ Return JSON only, exactly this shape:
 Field rules:
 - price: the line amount in yen for that item (quantity already multiplied), before any discount printed under it. Integer.
 - discount: a discount printed directly under that one item (値引, 割引, ％OFF) as a negative integer, else 0.
-- tax: 8 for reduced-rate items (marked ※, ＊, ☆, 軽, 軽減 or listed under 8%), otherwise 10.
+- tax: 8 for reduced-rate items (marked ※, ＊, ☆, 軽, 軽減 or listed under 8%); 0 for items with no consumption tax (Suica/IC card deposit デポジット or charge チャージ, postage stamps, gift cards/商品券, items marked 非課税 or 不課税); otherwise 10.
 - adjustments: whole-receipt coupons, discounts or points used (negative); consumption tax added on top when prices exclude tax (外税/税抜) as one positive line per rate; service charges (positive).
 - applies_to: for a set or bundle discount that covers several specific lines (e.g. 3点で¥990, セット割, まとめ買い), the 0-based indexes in "items" of the lines it covers; an empty array for discounts on the whole receipt.
 - Never output an item with a negative price. A coupon, クーポン or 値引 line printed under one item goes into that item's "discount"; one covering several items goes into "adjustments" with applies_to.
 - qty: the number of units on that line (e.g. 4 for "@420 × 4"); price is still the line total.
 - total: the amount actually charged (合計 / お買上計 / 総合計). Integer.
 - tax_mode: "excluded" if item prices exclude tax, else "included".
-- tax_free: "yes" if the receipt shows tax-free / 免税 / Tax-Free / 輸出物品販売 records, "maybe" if it does not but the pre-tax amount is 5,000 yen or more, else "no".
+- tax_free: "dfs" if this is a duty-free shop receipt (DUTY FREE, 免税店 at an airport or port, prices already exclude consumption tax); "yes" if the receipt shows tax-free / 免税 / Tax-Free / 輸出物品販売 records, "maybe" if it does not but the pre-tax amount is 5,000 yen or more, else "no".
 - Never list these as items or adjustments: 小計, 内消費税, 内税, 対象額, お預り, お釣り, 現計, クレジット, 電子マネー, points earned, barcodes.
 - A shopping bag (レジ袋) is an item. A line like "2コ×¥158" belongs to the item above it.
 - Check that sum(price)+sum(discount)+sum(adjustments) equals total. If not, keep the printed numbers and add a warning.
@@ -695,12 +737,12 @@ const tidy=v=>String(v??'').replace(ODD,' ').replace(/\s{2,}/g,' ').trim();
 function toDraft(o,model){
  const t=trip(),r=newDraft(false);
  r.items=[];r.adjust=[];
- (o.items||[]).forEach(i=>{const it={id:uid(),ja:String(i.ja||''),zh:tidy(i.zh)||String(i.ja||''),note:tidy(i.note),qty:num(i.qty)||1,price:num(i.price),tax:num(i.tax)===8?8:10,who:[]};
+ (o.items||[]).forEach(i=>{const it={id:uid(),ja:String(i.ja||''),zh:tidy(i.zh)||String(i.ja||''),note:tidy(i.note),qty:num(i.qty)||1,price:num(i.price),tax:num(i.tax)===8?8:(i.tax===0||i.tax==='0')?0:10,who:[]};
   r.items.push(it);const d=num(i.discount);if(d)r.adjust.push({label:'單品折扣（'+(it.zh||it.ja)+'）',amt:-Math.abs(d),items:[it.id]})});
  (o.adjustments||[]).forEach(a=>{const v=num(a.amount);if(!v)return;const ids=(Array.isArray(a.applies_to)?a.applies_to:[]).map(n=>r.items[num(n)]).filter(x=>x&&x.price>=0).map(x=>x.id);r.adjust.push({label:tidy(a.label)||'調整',amt:v,items:ids.length?ids:null})});
  negToAdj(r);
  if(!r.items.length)r.items.push({id:uid(),ja:'',zh:'',note:'',qty:1,price:0,tax:10,who:[]});
- Object.assign(r,{storeJa:String(o.store_ja||''),store:tidy(o.store_zh)||String(o.store_ja||''),printed:num(o.total)||null,taxFree:['yes','maybe'].includes(o.tax_free)?o.tax_free:'no',photos:ui.photos.length,_scan:true,_model:model,_warn:[...(o.warnings||[])].map(tidy).filter(Boolean)});
+ Object.assign(r,{storeJa:String(o.store_ja||''),store:tidy(o.store_zh)||String(o.store_ja||''),printed:num(o.total)||null,taxFree:['yes','maybe','dfs'].includes(o.tax_free)?o.tax_free:'no',photos:ui.photos.length,_scan:true,_model:model,_warn:[...(o.warnings||[])].map(tidy).filter(Boolean)});
  if(/^\d{4}-\d{2}-\d{2}$/.test(o.date||''))r.date=o.date;if(/^\d{1,2}:\d{2}$/.test(o.time||''))r.time=o.time.padStart(5,'0');
  if(o.currency&&o.currency!=='JPY')r._warn.unshift('這張收據看起來不是日圓（'+o.currency+'），金額會被當成日圓計算');
  fixTotal(r);if(r.printed&&r.printed!==r.total)r._warn.push('品項加總和收據合計不一致');
@@ -779,7 +821,7 @@ function rr(x,X,Y,W,H,R){x.beginPath();x.moveTo(X+R,Y);x.arcTo(X+W,Y,X+W,Y+H,R);
 function drawSettle(){
  const t=trip(),B=both(t),c=B.J,T=B.T,F='-apple-system,"PingFang TC","Noto Sans TC","Microsoft JhengHei",sans-serif';
  const W=1080,P=56,xf=c.xf,ms=t.members;
- const xh=96+(xf.length?xf.length*112:110)+16,mh=100+ms.length*92+16,H=430+xh+40+mh+110;
+ const xh=96+(xf.length?xf.length*112:110)+16,mh=100+ms.length*92+16,H=430+xh+40+mh+110+((c.tf||c.maybeN)?40:0);
  const cv=document.createElement('canvas');cv.width=W;cv.height=H;const x=cv.getContext('2d');
  x.fillStyle='#EDF0F5';x.fillRect(0,0,W,H);
  const g=x.createLinearGradient(0,0,W,380);g.addColorStop(0,'#0A6AD6');g.addColorStop(1,'#0B2A5C');x.fillStyle=g;x.fillRect(0,0,W,380);
@@ -806,7 +848,8 @@ function drawSettle(){
   x.fillStyle='#0F1B2D';x.font=`500 32px ${F}`;x.fillText(m.name,P+90,y+57);x.textAlign='right';x.fillText(yen(c.paid[m.id]),600,y+57);x.fillText(yen(c.owed[m.id]),800,y+57);
   x.fillStyle=n>0?'#0A5FC2':n<0?'#D93D42':'#0F1B2D';x.font=`700 32px ${F}`;x.fillText((n>0?'+':n<0?'−':'')+yen(Math.abs(n)),W-P-20,y+57);x.textAlign='left';y+=92});
  y=430+xh+40+mh+64;x.fillStyle='#69768A';x.font=`400 24px ${F}`;
- x.fillText(`${t.rate.manual?'整趟匯率 1 円 ≈ NT$'+(+t.rate.manual).toFixed(4):'台幣依每張收據當天匯率'}${c.refGot?'・已扣除領回的退稅':''}${t.repaid.length?'・已扣除已還款':''}`,P,y);
+ x.fillText(`${t.rate.manual?'整趟匯率 1 円 ≈ NT$'+(+t.rate.manual).toFixed(4):'台幣依每張收據當天匯率'}${t.repaid.length?'・已扣除已還款':''}`,P,y);
+ if(c.tf||c.maybeN){y+=40;x.textAlign='left';x.fillText(c.mode==='est'?`結算方式：先用預估退稅結算${c.estN?`（含預估退稅 ${yen(c.estAmt)}）`:''}`:`結算方式：等退完稅再結算${c.pendN?`・還有 ${c.pendN} 張退稅（約 ${yen(c.pendAmt)}）未計入`:''}`,P,y)}
  x.textAlign='right';x.fillText('JaScan・'+new Date().toLocaleDateString('zh-TW'),W-P,y);x.textAlign='left';
  return cv;
 }
@@ -827,7 +870,7 @@ document.addEventListener('click',e=>{
  if(d.go){if(d.go==='scan'&&ui.view==='scan')return;go(d.go);return}
  if(d.cur){ui.cur=d.cur;S.settings.cur=d.cur;save();render();return}
  if(b.id==='tripSw'||b.id==='tripSw2'){tripSheet();return}
- if(d.open){openReceipt(t.receipts.find(r=>r.id===d.open));return}
+ if(d.open){ui.adjOpen=false;openReceipt(t.receipts.find(r=>r.id===d.open));return}
  if(d.repay!==undefined){const [rf,rt2]=d.repay.split(':'),B=both(t),J=B.J;const xJ=J.xf.find(y=>y.from===rf&&y.to===rt2)||{from:rf,to:rt2,amt:Math.round(pairAmt(B.T,rf,rt2,0)/B.T.avg)};const x=xJ,xr=t.rate.manual||B.T.avg;
   sheet(`<h3>${esc(mem(x.from).name)} 還給 ${esc(mem(x.to).name)}</h3><p class="muted small" style="margin-top:-6px">應還 ${yen(x.amt)}（約 ${twd(x.amt*xr)}）。只還一部分的話，改成實際金額。</p>
   <div class="row2"><label class="field"><span>幣別</span><select class="inp" id="rpC"><option value="JPY">日圓</option><option value="TWD">新台幣</option></select></label><label class="field"><span>金額</span><input class="inp" id="rpV" inputmode="numeric" value="${x.amt}"></label></div>
@@ -848,6 +891,11 @@ document.addEventListener('click',e=>{
  if(d.wrm!==undefined){ui.w.members.splice(+d.wrm,1);render();return}
  if(d.mode){S.settings.mode=d.mode;save();render();return}
  if(d.tf){r.taxFree=d.tf;render();return}
+ if(d.rmode){t.refundMode=d.rmode;save();render();return}
+ if(d.tfok){const x=t.receipts.find(y=>y.id===d.tfok);x.taxFree='yes';save();render();toast('已改成可退稅');return}
+ if(d.refto){const [id,m]=d.refto.split(':');t.receipts.find(y=>y.id===id).refTo=m;save();render();return}
+ if(d.refest){const x=t.receipts.find(y=>y.id===d.refest);x.refGot='est';if(x.taxFree==='maybe')x.taxFree='yes';save();render();toast('已記為領到預估金額');return}
+ if(d.refclr){t.receipts.find(y=>y.id===d.refclr).refGot=null;save();render();return}
  if(d.renmem){const m=mem(d.renmem);sheet(`<h3>改名</h3><input class="inp" id="rnV" value="${esc(m.name)}"><button class="btn pri block" id="rnOk" style="margin-top:12px">完成</button>`,(s,c)=>s.querySelector('#rnOk').onclick=()=>{const v=s.querySelector('#rnV').value.trim();if(v){m.name=v;save()}c();render()});return}
  if(d.rmmem){const used=t.receipts.some(x=>x.payers.some(p=>p.m===d.rmmem)||x.items.some(i=>i.who.includes(d.rmmem)));
   if(used){sheet(`<h3>還不能移除 ${esc(mem(d.rmmem).name)}</h3><p class="muted">他還有付過的收據或負責的品項。請先到那些收據把品項改給別人、付款人換人，再回來移除。</p><button class="btn pri block" data-x>知道了</button>`);return}
@@ -870,6 +918,7 @@ document.addEventListener('click',e=>{
    S.trips.push(t);S.cur=t.id;S.settings.v1Ready=true;ui.w=null;save();go('home');fetchRate();toast('已建立「'+t.name+'」');break}
   case 'addAdj':adjSheet(null);break;
   case 'fixDiff':r.adjust.push({label:'其他調整（零頭差異）',amt:r.printed-r.total,items:null});syncManual();render();toast('已加入差額調整');break;
+  case 'adjOpen':ui.adjOpen=!ui.adjOpen;render();break;
   case 'addItem':r.items.push({id:uid(),ja:'',zh:'',note:'',qty:1,price:0,tax:10,who:[]});itemSheet(r.items.length-1);break;
   case 'saveRcpt':{if(r.simple&&r.items[0]){r.items[0].zh=r.store.trim()||r.items[0].zh}fixTotal(r);const pay=r.payers.reduce((s,p)=>s+(+p.amt||0),0);
    const err={};if(!(r.store.trim()||r.storeJa.trim()))err.store=r.simple?'請填寫名稱，例如「計程車」':'請填寫店名';if(r.total<=0)err.amount='金額要大於 0';if(r.simple&&!r.items[0].who.length)err.who='請選擇要分給誰';
@@ -899,7 +948,7 @@ document.addEventListener('change',e=>{
  if(el.type==='date'){const sp=el.parentElement.querySelector('.dtxt');if(sp)sp.textContent=fmtDay(el.value,!!el.dataset.yr)}
  if(el.id==='camIn'||el.id==='libIn'){[...el.files].forEach(f=>{const p={file:f,url:URL.createObjectURL(f)};p.dataP=shrink(f).then(d=>p.data=d).catch(()=>null);ui.photos.push(p)});el.value='';if(ui.view!=='scan')go('scan');else render();return}
  if(d.act==='multi'){if(el.checked){r._multi=true;if(r.payers.length===1)r.payers[0].amt=r.total}else{r._multi=false;r.payers=[{m:mainPayer(r)||t.members[0].id,amt:r.total}]}render();return}
- if(d.claim){const x=t.receipts.find(y=>y.id===d.claim);x.claimed=el.checked;save();render();toast(el.checked?'退稅金已依品項分回給大家':'已取消');return}
+ if(d.refgot){const x=t.receipts.find(y=>y.id===d.refgot),v=el.value.replace(/[^\d]/g,'');x.refGot=v===''?null:+v;if(v!==''&&x.taxFree==='maybe')x.taxFree='yes';save();render();if(v!=='')toast(+v?'已記下實際領到的退稅':'已記為沒退成');return}
  if(d.carry){const [id,k]=d.carry.split(':');t.receipts.find(y=>y.id===id).items[+k].carry=el.checked;save();return}
  if(d.act==='manualRate'){t.rate.manual=el.checked?+(t.rate.auto||0.2).toFixed(4):null;save();render();return}
  if(el.id==='mRate'){const v=parseFloat(el.value);if(v>0&&v<1){t.rate.manual=v;save();toast('匯率已更新')}else toast('請輸入像 0.2050 這樣的數字');return}
