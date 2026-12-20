@@ -135,6 +135,15 @@ textarea.inp{min-height:110px;font-size:13px;font-family:ui-monospace,Menlo,mono
 .chip.ic{padding:3px}.chip.ic .cn{display:none}.chip.ic.on::after{display:none}.chip.ic.on{box-shadow:0 0 0 1.5px var(--pri)}
 .adjl{display:flex;align-items:flex-start;gap:6px}
 .adjl.sub{padding-left:18px}
+.acctb{position:relative;flex:none;background:none;border:0;padding:0;margin-left:8px;width:34px;height:34px;display:grid;place-items:center}
+.aav{border-radius:50%;object-fit:cover;display:inline-grid;place-items:center;background:var(--pri-soft);color:var(--pri);font-weight:700;flex:none}
+.dot{width:9px;height:9px;border-radius:50%;background:var(--mute);flex:none;display:inline-block}.acctb .dot{position:absolute;right:0;bottom:1px;box-shadow:0 0 0 2px var(--bg)}
+.dot.synced{background:var(--ok)}.dot.verify,.dot.relogin,.dot.error{background:var(--warn,#E5A000)}
+.gbtn{background:#fff;color:#1f1f1f;border:1px solid #dadce0;gap:10px}.gbtn svg{flex:none}
+.or{display:flex;align-items:center;gap:10px;color:var(--mute);font-size:13px;margin:14px 0}.or::before,.or::after{content:'';flex:1;height:1px;background:var(--line)}
+.pw{display:flex;gap:8px;align-items:center}.pw .inp{flex:1}
+.linkb{background:none;border:0;padding:0;color:var(--pri);font:inherit;font-weight:600;text-decoration:underline}
+.btn.dngt{color:var(--neg)}
 .cats .chip{padding-inline:10px 12px}.cats .ci{display:inline-grid;place-items:center}.cats .ci svg{width:16px;height:16px}
 .catrow{display:flex;gap:12px;align-items:center;padding:8px 0}.catrow .f{flex:1}.catrow .cl{display:flex;align-items:baseline;gap:8px}.catrow .cl .r{margin-left:auto}
 .bar{height:6px;border-radius:3px;background:var(--line);margin-top:6px;overflow:hidden}.bar i{display:block;height:100%;border-radius:3px;background:currentColor}
@@ -227,13 +236,18 @@ body.focus .wrap{padding-bottom:0}
 {
 const ICON='icons/logo.jpg';
 const KEY='jascan.v1';const PREVIEW=false;
+/* 2.0 account & cloud. The Firebase settings below are a public project identifier, not a password:
+   who may read or write is decided by the Firestore security rules (each account only sees its own trips). */
+const FB_CFG={apiKey:"AIzaSyAmhQEMA68CSmZQdcWmQbj0QzAjDHUD7WM",authDomain:"jascan-ae3c8.firebaseapp.com",projectId:"jascan-ae3c8",storageBucket:"jascan-ae3c8.firebasestorage.app",messagingSenderId:"805435094308",appId:"1:805435094308:web:28a92950dad00c2fe76fb1"};
+const FB_V='13.5.1',FB_URL=m=>`https://www.gstatic.com/firebasejs/${FB_V}/firebase-${m}.js`,COL=PREVIEW?'preview_users':'users';
+const cloud={A:null,F:null,auth:null,db:null,user:null,status:'off',loading:null,unsub:null,timer:null,first:false};
 const COLORS=['#0A5FC2','#E5484D','#18A058','#E08A00','#8E4EC6','#0E9F9E','#C2410C','#475569'];
 const $=s=>document.querySelector(s);
 const app=$('#app');
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const uid=()=>Math.random().toString(36).slice(2,9);
 const clone=o=>JSON.parse(JSON.stringify(o));
-const I={
+const I={google:'<svg width="18" height="18" viewBox="0 0 48 48" aria-hidden="true"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z"/><path fill="#FF3D00" d="m6.3 14.7 6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-7.9l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z"/></svg>',
  back:'<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 5-7 7 7 7"/></svg>',
  close:'<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg>',
  down:'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="m6 9 6 6 6-6"/></svg>',
@@ -251,7 +265,12 @@ const I={
 const HI={chart:'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>',wallet:'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7a2 2 0 0 1 2-2h11v4"/><path d="M4 7v11a2 2 0 0 0 2 2h14V9H6a2 2 0 0 1-2-2"/><circle cx="16" cy="14.5" r="1.2"/></svg>',list:'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r="1"/><circle cx="4.5" cy="12" r="1"/><circle cx="4.5" cy="18" r="1"/></svg>',calc:'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M8 7h8M8.5 12h.01M12 12h.01M15.5 12h.01M8.5 16h.01M12 16h.01M15.5 16h.01"/></svg>',swap:'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h14l-3-3M20 16H6l3 3"/></svg>',people:'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3"/><path d="M3 19c0-3 2.7-5 6-5s6 2 6 5"/><circle cx="17" cy="9" r="2.3"/><path d="M16 14.2c2.8.3 5 2 5 4.8"/></svg>',rate:'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 4v16M4 7h6M4 11h6M17 4l-3 6h6l-3 6M14 20h6"/></svg>',spark:'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"/><path d="M19 16l.7 2 2 .7-2 .7-.7 2-.7-2-2-.7 2-.7z"/></svg>',box:'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7l8-4 8 4v10l-8 4-8-4z"/><path d="M4 7l8 4 8-4M12 11v10"/></svg>',map:'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2z"/><path d="M9 4v14M15 6v14"/></svg>'};
 const ht=(ic,t)=>`<span class="ht"><i>${HI[ic]||I[ic]}</i>${t}</span>`;
 function load(){try{const s=localStorage.getItem(KEY);return s?JSON.parse(s):null}catch(e){return null}}
-function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
+function save(){cloudMark();try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
+// a trip as it is stored in the cloud: everything except this phone's own bookkeeping (keys starting with _ and the cloud flag)
+function tripJson(t){const o={};for(const k in t)if(k[0]!=='_'&&k!=='cloud')o[k]=t[k];return JSON.stringify(o)}
+function hashStr(x){let h=5381;for(let i=0;i<x.length;i++)h=(h*33^x.charCodeAt(i))>>>0;return h.toString(36)+':'+x.length}
+// called on every save: a cloud trip whose content changed since its last sync is marked to be uploaded
+function cloudMark(){if(!S||!S.trips)return;let any=false;for(const t of S.trips){if(!t.cloud)continue;const h=hashStr(tripJson(t));if(h!==t._h){if(!t._dirty||h!==t._hd){t._dirty=true;t._mt=Date.now();t._hd=h}any=true}}if(any&&cloudOn())pushSoon()}
 const fixTotal=r=>{r.total=Math.max(0,r.items.reduce((a,i)=>a+(+i.price||0),0)+r.adjust.reduce((a,x)=>a+x.amt,0));if(r.payers.length===1)r.payers[0].amt=r.total;return r};
 let S=load()||{cur:null,trips:[],settings:{v1Ready:true},v:1};
 // a coupon read as an item with a negative price becomes a discount on the item printed just above it
@@ -363,7 +382,7 @@ const pairAmt=(c,from,to,fallback)=>{const x=c.xf.find(y=>y.from===from&&y.to===
 
 /* ---------- views ---------- */
 function go(v){ui.view=v;render();window.scrollTo(0,0)}
-function render(){
+function render(){ui.stale=false;
  if(!S.trips.length)ui.view='welcome';else if(ui.view==='welcome')ui.view='home';
  document.body.classList.toggle('focus',['scan','receipt','welcome'].includes(ui.view));
  $('#nav-home').classList.toggle('on',ui.view==='home');
@@ -380,6 +399,7 @@ function welcome(){
   <div class="chips" style="margin-bottom:10px">${w.members.map((n,i)=>`<span class="chip plain">${av({id:'w'+i,name:n,color:COLORS[i%COLORS.length]})}${esc(n)}${i?`<button class="delx" data-wrm="${i}" aria-label="移除 ${esc(n)}" style="margin-left:2px">${I.close}</button>`:''}</span>`).join('')}</div>
   <div style="display:flex;gap:8px"><input class="inp" id="wMem" placeholder="輸入朋友的名字"><button class="btn soft" data-act="wAdd">加入</button></div>
  </section>
+ <p class="small muted" style="text-align:center;margin:4px 0 0">${acct()?`已登入 ${esc(acct().email)}・${esc(syncLine())}`:'已經有帳號？<button class="linkb" data-act="login">登入</button>，雲端上的旅程就會回來'}</p>
  <div class="sticky"><button class="btn pri block" data-act="wGo">開始記帳</button></div>`;
 }
 function wipe(){const st=S.settings;S.trips=[];S.cur=null;st.usage=null;st.v1Ready=true;ui.w=null;ui.draft=null;save();go('welcome')}
@@ -405,7 +425,7 @@ function home(){
  <div class="top"><img src="${ICON}" alt=""><div class="t">
   <button id="tripSw" style="text-align:left"><h1><span>${esc(t.name)}</span>${I.down}</h1></button>
   <small>${fmtShort(t.start)} – ${fmtShort(t.end,yrOf(t.end)!==yrOf(t.start))}・${t.members.length} 人</small></div>
-  <div class="seg" role="group" aria-label="顯示幣別"><button data-cur="JPY" class="${ui.cur==='JPY'?'on':''}">¥ 日圓</button><button data-cur="TWD" class="${ui.cur==='TWD'?'on':''}">NT$</button></div></div>
+  <div class="seg" role="group" aria-label="顯示幣別"><button data-cur="JPY" class="${ui.cur==='JPY'?'on':''}">¥ 日圓</button><button data-cur="TWD" class="${ui.cur==='TWD'?'on':''}">NT$</button></div>${acct()?`<button class="acctb" data-go="settings" aria-label="帳號：${esc(syncLine())}">${acctAvatar()}<span class="dot ${cloud.status}"></span></button>`:''}</div>
  <section class="hero"><div class="lbl">這趟旅程總花費</div><div class="big">${money(c.total)}</div>
   <div class="sub">≈ ${fo(o.total)}・${t.rate.manual?`整趟匯率 1 円 ≈ NT$${(+t.rate.manual).toFixed(4)}`:`依每張收據當天匯率（平均 ${B.T.avg.toFixed(4)}）`}</div>
   <div class="row"><span class="pill">${t.receipts.length} 張收據</span>${c.tf?`<span class="pill">可退稅預估 ${money(c.refEst)}</span>`:''}${c.unas?`<span class="pill" style="background:rgba(245,165,36,.35)">${c.unas} 個品項未分配</span>`:''}</div></section>
@@ -518,14 +538,16 @@ function tax(){
   <li>領到後回來這頁，點開那張收據，在「實際領到」填上金額（或按「照預估金額」）。</li></ol></section>`;
 }
 function settings(){
- const t=trip(),r=t.rate;
+ const t=trip(),r=t.rate;if(!cloud.A&&navigator.onLine)fbLoad().catch(()=>{});
  return `<div class="hdr"><span class="icb"></span><h1>設定</h1><span class="icb"></span></div>
+ ${acctCard()}
  <section class="card"><h2>${ht('map','這趟旅程')}</h2>
   <label class="field"><span>旅程名稱</span><input class="inp" id="tName" value="${esc(t.name)}"></label>
   <div class="row2"><div class="field"><span>開始</span>${dateField('id="tStart"',t.start,false)}</div><div class="field"><span>結束</span>${dateField(`id="tEnd" min="${t.start}"`,t.end,yrOf(t.end)!==yrOf(t.start))}</div></div>
   <div class="small muted" style="margin-bottom:4px">成員</div>
   ${t.members.map(m=>`<div class="setrow">${av(m)}<span class="f">${esc(m.name)}</span><button class="btn sm ghost" data-renmem="${m.id}">改名</button><button class="btn sm ghost" data-rmmem="${m.id}">移除</button></div>`).join('')}
   <div style="display:flex;gap:8px;margin-top:8px"><input class="inp" id="newMem" placeholder="新成員名字"><button class="btn soft" data-act="addMem">加入</button></div>
+  <button class="btn ghost dngt block" data-act="delTrip" style="margin-top:14px">刪除這趟旅程</button>
  </section>
  <section class="card"><h2>${ht('rate','匯率')}</h2>
   <p class="small muted" style="margin:0 0 6px">每張收據會記下存檔當天的匯率，之後台幣金額就不會再變動。</p><div class="setrow"><span class="f">今天的匯率<small>每天更新・上次 ${r.updated?fmtShort(r.updated):'—'}</small></span><b>1 円 ≈ NT$${(r.auto||0).toFixed(4)}</b></div>
@@ -548,14 +570,14 @@ function settings(){
   <div class="setrow"><span class="f">清除所有資料<small>刪除所有旅程和收據，金鑰和設定會保留</small></span><button class="btn sm danger" data-act="wipe">清除</button></div>
  </section>
  ${PREVIEW?`<section class="card"><h2>${ht('box','試用版')}</h2><p class="small muted" style="margin-top:0">這是試用版，資料和正式版分開存放，在這裡怎麼改都不會影響正式版的帳。</p><button class="btn ghost block" data-act="copyProd">把正式版的資料複製過來測試</button></section>`:''}
- <p class="demo">JaScan 版本 1.3.0</p>`;
+ <p class="demo">JaScan 版本 2.0.0</p>`;
 }
 
 /* ---------- sheets, toast ---------- */
 function sheet(html,bind){
  const s=document.createElement('div');s.className='scrim';s.innerHTML=`<div class="sheet" role="dialog" aria-modal="true"><div class="grab"></div><button class="sx" data-x aria-label="關閉">${I.close}</button>${html}</div>`;
  const sh=s.firstElementChild;let closed=false;
- const close=()=>{if(closed)return;closed=true;sh.style.transition='transform .2s ease-in';sh.style.transform='translateY(100%)';s.style.transition='opacity .2s';s.style.opacity='0';setTimeout(()=>s.remove(),200)};
+ const close=()=>{if(closed)return;closed=true;s.classList.add('closing');sh.style.transition='transform .2s ease-in';sh.style.transform='translateY(100%)';s.style.transition='opacity .2s';s.style.opacity='0';setTimeout(()=>{s.remove();if(ui.stale&&!document.querySelector('.scrim:not(.closing)')&&!['receipt','scan'].includes(ui.view))render()},200)};
  s.addEventListener('click',e=>{if(e.target===s||e.target.closest('[data-x]'))close()});
  // drag down to close: start on the handle area, or anywhere when the sheet is scrolled to the top
  let y0=null,dy=0,t0=0;
@@ -588,7 +610,7 @@ function newTripSheet(){
    if(!need(s,[!n&&[s.querySelector('#ntN'),'請填寫旅程名稱'],!ms.length&&[s.querySelector('#ntM'),'至少要有一位成員'],!s.querySelector('#ntS').value&&[s.querySelector('#ntS'),'請選擇開始日期']].filter(Boolean)))return;
    const today=new Date().toISOString().slice(0,10);
    const st=s.querySelector('#ntS').value||today,en=s.querySelector('#ntE').value||st;
-   const t={id:uid(),name:n,start:st,end:en<st?st:en,members:ms.map((x,i)=>({id:uid(),name:x,color:COLORS[i%COLORS.length]})),receipts:[],repaid:[],rate:newRate()};
+   const t={id:uid(),name:n,start:st,end:en<st?st:en,members:ms.map((x,i)=>({id:uid(),name:x,color:COLORS[i%COLORS.length]})),receipts:[],repaid:[],rate:newRate()};if(cloudOn())t.cloud=true;
    S.trips.push(t);S.cur=t.id;save();c();go('home');toast('已建立「'+n+'」')}});
 }
 const chev=(open,key)=>`<span class="chev${open?' up':''}${key&&ui.flip===key?' anim':''}" aria-hidden="true">${I.down}</span>`;
@@ -954,11 +976,18 @@ document.addEventListener('click',e=>{
   case 'wAdd':{const n=$('#wMem').value.trim();if(!n)return;ui.w.members.push(n);render();setTimeout(()=>$('#wMem')&&$('#wMem').focus(),0);break}
   case 'wGo':{const w=ui.w,today=new Date().toISOString().slice(0,10);w.name=($('#wName').value||'').trim();if(!need(app,[!w.name&&[$('#wName'),'請填寫旅程名稱'],!w.start&&[$('#wS'),'請選擇開始日期']].filter(Boolean)))return;
    const st=w.start||today,en=w.end&&w.end>=st?w.end:st;
-   const t={id:uid(),name:w.name,start:st,end:en,members:w.members.map((x,i)=>({id:uid(),name:x,color:COLORS[i%COLORS.length]})),receipts:[],repaid:[],rate:newRate()};
+   const t={id:uid(),name:w.name,start:st,end:en,members:w.members.map((x,i)=>({id:uid(),name:x,color:COLORS[i%COLORS.length]})),receipts:[],repaid:[],rate:newRate()};if(cloudOn())t.cloud=true;
    S.trips.push(t);S.cur=t.id;S.settings.v1Ready=true;ui.w=null;save();go('home');fetchRate();toast('已建立「'+t.name+'」');break}
   case 'addAdj':adjSheet(null);break;
   case 'fixDiff':r.adjust.push({label:'其他調整（零頭差異）',amt:r.printed-r.total,items:null});syncManual();render();toast('已加入差額調整');break;
   case 'tAll':{const rs=trip().receipts.filter(r=>r.taxFree==='yes'||r.taxFree==='maybe'),all=rs.every(r=>ui.tOpen[r.id]);rs.forEach(r=>ui.tOpen[r.id]=!all);render();break}
+  case 'login':loginSheet();break;
+  case 'logout':ask(`登出後，雲端上的旅程會從這支手機移除，再登入就會回來。${S.trips.some(x=>!x.cloud)?'只存在這支手機的旅程不受影響。':''}要先備份嗎？`,'登出',()=>doLogout(),true);break;
+  case 'delAcct':delAcctSheet();break;
+  case 'upload':uploadSheet();break;
+  case 'cloudRetry':cloud.status='syncing';S.trips.forEach(x=>{if(x.cloud)x._dirty=true});stopSync();startSync();pushSoon(0);render();break;
+  case 'resend':cloud.A.sendEmailVerification(cloud.user).then(()=>toast('驗證信已重新寄出')).catch(e=>toast(fbErr(e)));break;
+  case 'verified':cloud.user.reload().then(()=>{if(cloud.user.emailVerified){cloud.user.getIdToken(true).then(()=>{cloud.status='syncing';onUser(cloud.user);toast('驗證完成，開始同步')})}else toast('還沒收到驗證，請先點信裡的連結')}).catch(e=>toast(fbErr(e)));break;
   case 'adjOpen':ui.adjOpen=!ui.adjOpen;ui.flip='adj';render();ui.flip=null;break;
   case 'addItem':r.items.push({id:uid(),ja:'',zh:'',note:'',qty:1,price:0,tax:10,who:[]});itemSheet(r.items.length-1);break;
   case 'saveRcpt':{if(r.simple&&r.items[0]){r.items[0].zh=r.store.trim()||r.items[0].zh}fixTotal(r);const pay=r.payers.reduce((s,p)=>s+(+p.amt||0),0);
@@ -976,8 +1005,10 @@ document.addEventListener('click',e=>{
   case 'diagnose':diagnose();break;
   case 'shareImg':shareImage();break;
   case 'export':doBackup().then(()=>render());break;
-  case 'import':sheet(`<h3>還原備份</h3><label class="btn ghost block" style="margin-bottom:10px">選擇備份檔<input type="file" id="impF" accept=".json,application/json" hidden></label><textarea class="inp" id="impT" placeholder="或把複製的備份貼在這裡"></textarea><button class="btn pri block" id="impGo" style="margin-top:10px">還原</button>`,(s,c)=>{s.querySelector('#impF').onchange=async e=>{const f=e.target.files[0];if(f)s.querySelector('#impT').value=await f.text()};s.querySelector('#impGo').onclick=()=>{try{const x=JSON.parse(s.querySelector('#impT').value);if(!x.trips)throw 0;const k=S.settings.key;S=x;migrate();if(!S.settings.key)S.settings.key=k;save();c();go('home');toast('已還原')}catch(err){toast('這段文字不是有效的備份')}}});break;
-  case 'delTrip':ask(`刪除「${esc(t.name)}」和它的 ${t.receipts.length} 張收據？刪除後無法復原。`,'刪除',()=>{S.trips=S.trips.filter(x=>x.id!==t.id);
+  case 'import':sheet(`<h3>還原備份</h3><label class="btn ghost block" style="margin-bottom:10px">選擇備份檔<input type="file" id="impF" accept=".json,application/json" hidden></label><textarea class="inp" id="impT" placeholder="或把複製的備份貼在這裡"></textarea><button class="btn pri block" id="impGo" style="margin-top:10px">還原</button>`,(s,c)=>{s.querySelector('#impF').onchange=async e=>{const f=e.target.files[0];if(f)s.querySelector('#impT').value=await f.text()};s.querySelector('#impGo').onclick=()=>{try{const x=JSON.parse(s.querySelector('#impT').value);if(!x.trips)throw 0;const k=S.settings.key,ac=S.settings.acct,ua=S.settings.uploadAsked,keep=S.trips.filter(t=>t.cloud);S=x;migrate();if(!S.settings.key)S.settings.key=k;
+   S.trips.forEach(t=>{delete t.cloud;delete t._h;delete t._at;delete t._dirty;delete t._mt;delete t._hd});if(ac){S.settings.acct=ac;S.settings.uploadAsked=ua;keep.forEach(t=>{if(!S.trips.some(y=>y.id===t.id))S.trips.push(t)})}else delete S.settings.acct;
+   save();c();go('home');toast(cloudOn()?'已還原：還原的旅程只在這支手機，可到設定存到雲端':'已還原')}catch(err){toast('這段文字不是有效的備份')}}});break;
+  case 'delTrip':ask(`刪除「${esc(t.name)}」和它的 ${t.receipts.length} 張收據？${t.cloud?'雲端上的這趟旅程也會一起刪除，':''}刪除後無法復原。`,'刪除',()=>{if(t.cloud)cloudDel(t.id);S.trips=S.trips.filter(x=>x.id!==t.id);
    S.cur=S.trips[0]?S.trips[0].id:null;save();go('home');toast('已刪除')},true);break;
   case 'wipe':wipeSheet(false);break;
   case 'copyProd':{let p=null;try{p=JSON.parse(localStorage.getItem('jascan.v1'))}catch(e){}if(!p||!p.trips||!p.trips.length){toast('在這支手機的這個瀏覽器裡找不到正式版的資料');break}
@@ -1003,6 +1034,128 @@ document.addEventListener('change',e=>{
  if(r&&d.f){if(r._err)delete r._err[d.f==='amount'?'amount':d.f];if(d.f==='printed'){const v=el.value.replace(/\D/g,'');r.printed=v?parseInt(v):null}else if(d.f==='amount'){r.items[0].price=parseInt(el.value.replace(/\D/g,''))||0;syncManual()}else{r[d.f]=el.value;if(d.f==='store'&&r.simple&&r.items[0])r.items[0].zh=el.value.trim()}render();return}
  if(r&&d.pay){const v=parseInt(el.value.replace(/\D/g,''))||0;r.payers=r.payers.filter(p=>p.m!==d.pay);if(v)r.payers.push({m:d.pay,amt:v});render();return}
 });
+
+/* ---------- 2.0: account & cloud (Firebase) ---------- */
+const cloudOn=()=>!!(cloud.user&&cloud.status!=='verify');
+const acct=()=>S.settings.acct||null;
+const isPw=u=>(u.providerData[0]||{}).providerId==='password';
+function fbErr(e){const c=(e&&e.code)||'';return ({
+ 'auth/invalid-email':'Email 格式不正確','auth/missing-email':'請填寫 Email','auth/email-already-in-use':'這個 Email 已經註冊過了，請直接登入',
+ 'auth/weak-password':'密碼至少要 8 碼','auth/invalid-credential':'Email 或密碼不正確','auth/wrong-password':'Email 或密碼不正確','auth/user-not-found':'Email 或密碼不正確',
+ 'auth/too-many-requests':'嘗試太多次了，請稍後再試','auth/network-request-failed':'沒有網路，請連上網路再試',
+ 'auth/popup-blocked':'登入視窗被擋住了，請再按一次','auth/popup-closed-by-user':'登入視窗被關掉了','auth/cancelled-popup-request':'登入視窗被關掉了',
+ 'auth/unauthorized-domain':'這個網址還沒加入 Firebase 的授權網域','auth/operation-not-allowed':'Firebase 後台還沒打開這種登入方式',
+ 'auth/requires-recent-login':'為了安全，請先重新確認身分','auth/user-disabled':'這個帳號已被停用','permission-denied':'雲端拒絕存取，可能是資料規則還沒設定好'
+}[c])||(e&&e.message&&/load|import|fetch/i.test(e.message)?'無法連到登入服務，請確認網路':'發生錯誤，請稍後再試')}
+// load Firebase only when it is needed (someone signed in before, or opens the account screens)
+function fbLoad(){if(cloud.A)return Promise.resolve();if(cloud.loading)return cloud.loading;
+ cloud.loading=Promise.all([import(FB_URL('app')),import(FB_URL('auth')),import(FB_URL('firestore'))]).then(([app,A,F])=>{
+  const a=app.initializeApp(FB_CFG);cloud.A=A;cloud.F=F;cloud.auth=A.getAuth(a);cloud.auth.languageCode='zh-TW';
+  try{cloud.db=F.initializeFirestore(a,{localCache:F.persistentLocalCache({tabManager:F.persistentMultipleTabManager()})})}catch(e){cloud.db=F.getFirestore(a)}
+  A.onAuthStateChanged(cloud.auth,onUser);
+ }).catch(e=>{cloud.loading=null;if(acct())cloud.status='offline';throw e});return cloud.loading}
+function onUser(u){
+ if(!u){const was=cloud.user;cloud.user=null;stopSync();if(acct()&&!was)cloud.status='relogin';rerender();return}
+ cloud.user=u;const g=(u.providerData[0]||{});
+ S.settings.acct={uid:u.uid,email:u.email||'',name:u.displayName||g.displayName||'',photo:u.photoURL||'',provider:g.providerId||'password'};
+ if(isPw(u)&&!u.emailVerified){cloud.status='verify';save();rerender();return}
+ save();startSync()}
+function startSync(){if(cloud.unsub||!cloud.user)return;const {F}=cloud;cloud.status='syncing';cloud.first=false;rerender();
+ cloud.unsub=F.onSnapshot(F.collection(cloud.db,COL,cloud.user.uid,'trips'),{includeMetadataChanges:true},snap=>{
+  let changed=false;
+  snap.docChanges().forEach(ch=>{const id=ch.doc.id,i=S.trips.findIndex(x=>x.id===id),loc=S.trips[i];
+   if(ch.type==='removed'){if(loc&&loc.cloud&&!snap.metadata.hasPendingWrites){S.trips.splice(i,1);changed=true}return}
+   const d=ch.doc.data()||{};if(!d.json)return;
+   if(loc&&loc._dirty&&(loc._mt||0)>(d.at||0))return;           // this phone has newer edits: they win and get uploaded
+   if(loc&&loc._at===d.at&&!loc._dirty)return;                       // already up to date
+   let t;try{t=JSON.parse(d.json)}catch(e){return}
+   Object.assign(t,{cloud:true,_at:d.at,_h:hashStr(tripJson(t)),_dirty:false});
+   if(i>=0)S.trips[i]=t;else S.trips.push(t);changed=true});
+  if(changed){if(!S.trips.some(x=>x.id===S.cur))S.cur=S.trips[0]?S.trips[0].id:null;migrate();try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
+  cloud.status=snap.metadata.fromCache?'offline':snap.metadata.hasPendingWrites?'syncing':'synced';
+  if(!snap.metadata.fromCache&&!cloud.first){cloud.first=true;pushSoon(0);setTimeout(offerUpload,400)}
+  rerender();
+ },e=>{cloud.status='error';cloud.err=fbErr(e);stopSync();rerender()})}
+function stopSync(){if(cloud.unsub){cloud.unsub();cloud.unsub=null}clearTimeout(cloud.timer)}
+function pushSoon(ms=800){clearTimeout(cloud.timer);cloud.timer=setTimeout(pushNow,ms)}
+async function pushNow(){if(!cloudOn())return;const {F}=cloud,uid=cloud.user.uid;
+ for(const t of S.trips.filter(x=>x.cloud&&x._dirty)){const json=tripJson(t),at=Math.max(Date.now(),(t._at||0)+1);
+  try{const p=F.setDoc(F.doc(cloud.db,COL,uid,'trips',t.id),{json,at,name:t.name,v:'2.0.0'});
+   t._at=at;t._h=hashStr(json);t._dirty=false;try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}
+   p.catch(e=>{t._dirty=true;cloud.status='error';cloud.err=fbErr(e);rerender()})}catch(e){t._dirty=true}}}
+function cloudDel(id){if(!cloudOn())return;const {F}=cloud;F.deleteDoc(F.doc(cloud.db,COL,cloud.user.uid,'trips',id)).catch(()=>{})}
+// only redraw when it will not disturb what the person is doing
+function rerender(){if(document.querySelector('.scrim:not(.closing)')||['receipt','scan'].includes(ui.view)){ui.stale=true;const ac=document.querySelector('[data-acctcard]');if(ac)ac.outerHTML=acctCard();return}render()}
+function syncLine(){const a=acct();if(!a)return'';return {synced:'已同步到雲端',syncing:'同步中…',offline:'沒有網路，連上網路後會自動同步',verify:'Email 還沒驗證，驗證後才會同步',relogin:'需要重新登入才能同步',error:cloud.err||'同步失敗',off:'連線中…'}[cloud.status]||''}
+function acctAvatar(a,size=30){a=a||acct();if(!a)return'';const n=(a.name||a.email||'?').trim();
+ return a.photo?`<img class="aav" src="${esc(a.photo)}" alt="" referrerpolicy="no-referrer" style="width:${size}px;height:${size}px">`:`<span class="aav" style="width:${size}px;height:${size}px;font-size:${Math.round(size*.45)}px">${esc(n[0].toUpperCase())}</span>`}
+function acctCard(){const a=acct(),u=cloud.user;
+ if(!a)return `<section class="card" data-acctcard><h2>${ht('people','帳號與雲端')}</h2><p class="small muted" style="margin:0 0 12px">登入後，旅程會存到雲端：換手機或手機遺失也不會不見。不登入也可以照常使用。</p><button class="btn pri block" data-act="login">登入或註冊</button></section>`;
+ const local=S.trips.filter(t=>!t.cloud).length;
+ return `<section class="card" data-acctcard><h2>${ht('people','帳號與雲端')}</h2>
+ <div class="setrow">${acctAvatar(a,40)}<span class="f"><b>${esc(a.name||a.email)}</b><small>${a.name?esc(a.email)+'・':''}${a.provider==='google.com'?'Google 帳號':'Email 帳號'}</small></span></div>
+ <div class="setrow"><span class="dot ${cloud.status}"></span><span class="f small">${esc(syncLine())}</span>${cloud.status==='relogin'?'<button class="btn sm soft" data-act="login">重新登入</button>':''}${cloud.status==='error'?'<button class="btn sm ghost" data-act="cloudRetry">再試一次</button>':''}</div>
+ ${cloud.status==='verify'?`<div class="note warn">${I.info}<div>驗證信已寄到 <b>${esc(a.email)}</b>，請打開信件點驗證連結，再回來按「我已經驗證了」。沒收到的話也看看垃圾郵件。<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px"><button class="btn sm pri" data-act="verified">我已經驗證了</button><button class="btn sm ghost" data-act="resend">重寄驗證信</button></div></div></div>`:''}
+ ${local&&cloudOn()?`<button class="btn soft block" data-act="upload" style="margin-top:8px">把手機裡的 ${local} 趟旅程存到雲端</button>`:''}
+ <div style="display:flex;gap:8px;margin-top:10px"><button class="btn ghost" style="flex:1" data-act="logout">登出</button><button class="btn ghost dngt" style="flex:1" data-act="delAcct">刪除帳號</button></div></section>`}
+function loginSheet(){fbLoad().catch(()=>{});
+ sheet(`<h3>登入或註冊</h3><p class="small muted" style="margin:-4px 0 14px">兩種方式都免費。登入後旅程會存到雲端，之後在其他手機登入同一個帳號就能看到。</p>
+ <button class="btn block gbtn" id="gIn">${I.google}用 Google 帳號登入</button>
+ <div class="or"><span>或</span></div>
+ <button class="btn soft block" id="eIn">用 Email 登入</button>
+ <button class="btn ghost block" id="eUp" style="margin-top:8px">用 Email 註冊新帳號</button>
+ <p class="small muted" id="gMsg" style="margin:12px 0 0"></p>`,(s,c)=>{
+  const msg=t=>{s.querySelector('#gMsg').textContent=t},gb=s.querySelector('#gIn');
+  if(!cloud.A){gb.disabled=true;gb.lastChild.textContent='載入中…';fbLoad().then(()=>{gb.disabled=false;gb.lastChild.textContent='用 Google 帳號登入'}).catch(e=>msg(fbErr(e)))}
+  gb.onclick=()=>{if(!cloud.A)return;msg('');const {A}=cloud;   // the popup must open straight from the tap, or the phone blocks it
+   A.signInWithPopup(cloud.auth,new A.GoogleAuthProvider()).then(()=>{c();toast('已登入')}).catch(e=>msg(fbErr(e)+(e.code==='auth/popup-closed-by-user'||e.code==='auth/popup-blocked'?'。如果一直失敗，可以改用 Safari 開啟 JaScan 登入，或改用 Email。':'')))};
+  s.querySelector('#eIn').onclick=()=>{c();setTimeout(()=>emailSheet('in'),250)};
+  s.querySelector('#eUp').onclick=()=>{c();setTimeout(()=>emailSheet('up'),250)}})}
+function emailSheet(mode){const up=mode==='up';fbLoad().catch(()=>{});
+ sheet(`<h3>${up?'用 Email 註冊':'用 Email 登入'}</h3>
+ <label class="field"><span class="req">Email</span><input class="inp" id="eM" type="email" inputmode="email" autocomplete="email" autocapitalize="off"></label>
+ <label class="field"><span class="req">密碼${up?'（至少 8 碼）':''}</span><span class="pw"><input class="inp" id="eP" type="password" autocomplete="${up?'new-password':'current-password'}"><button type="button" class="btn sm ghost" id="eShow" aria-label="顯示密碼">顯示</button></span></label>
+ <button class="btn pri block" id="eGo">${up?'註冊':'登入'}</button>
+ <div style="display:flex;justify-content:space-between;margin-top:12px">${up?'<button class="btn sm ghost" id="eSw">已經有帳號？登入</button><span></span>':'<button class="btn sm ghost" id="eForgot">忘記密碼</button><button class="btn sm ghost" id="eSw">註冊新帳號</button>'}</div>
+ <p class="small muted" id="eMsg" style="margin:10px 0 0"></p>`,(s,c)=>{
+  const M=s.querySelector('#eM'),P=s.querySelector('#eP'),msg=t=>{s.querySelector('#eMsg').textContent=t},gob=s.querySelector('#eGo');
+  s.querySelector('#eShow').onclick=e=>{const sh=P.type==='password';P.type=sh?'text':'password';e.target.textContent=sh?'隱藏':'顯示'};
+  s.querySelector('#eSw').onclick=()=>{c();setTimeout(()=>emailSheet(up?'in':'up'),250)};
+  const fg=s.querySelector('#eForgot');if(fg)fg.onclick=async()=>{const em=M.value.trim();if(!need(s,[!em&&[M,'請先填寫 Email']].filter(Boolean)))return;
+   try{await fbLoad();await cloud.A.sendPasswordResetEmail(cloud.auth,em);msg('如果這個 Email 有註冊，重設密碼信已經寄出，請到信箱查看。')}catch(e){msg(fbErr(e))}};
+  gob.onclick=async()=>{const em=M.value.trim(),pw=P.value;
+   if(!need(s,[!em&&[M,'請填寫 Email'],em&&!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(em)&&[M,'Email 格式不正確'],!pw&&[P,'請填寫密碼'],up&&pw&&pw.length<8&&[P,'密碼至少要 8 碼']].filter(Boolean)))return;
+   gob.disabled=true;gob.textContent='請稍候…';msg('');
+   try{await fbLoad();const {A}=cloud;
+    if(up){const cr=await A.createUserWithEmailAndPassword(cloud.auth,em,pw);await A.sendEmailVerification(cr.user);c();go('settings');toast('註冊成功，請到信箱點驗證連結')}
+    else{await A.signInWithEmailAndPassword(cloud.auth,em,pw);c();toast('已登入')}
+   }catch(e){msg(fbErr(e));gob.disabled=false;gob.textContent=up?'註冊':'登入'}}})}
+// after the first sign-in on a phone that already has trips: offer to store them in the cloud
+function offerUpload(){const L=S.trips.filter(t=>!t.cloud);if(!L.length||!cloudOn()||S.settings.uploadAsked===cloud.user.uid)return;if(document.querySelector('.scrim:not(.closing)')){setTimeout(offerUpload,800);return}S.settings.uploadAsked=cloud.user.uid;save();uploadSheet()}
+function uploadSheet(){const L=S.trips.filter(t=>!t.cloud);if(!L.length)return;
+ sheet(`<h3>把手機裡的旅程存到雲端？</h3><p class="small muted" style="margin:-4px 0 12px">存到雲端後，換手機登入同一個帳號也看得到。沒勾的旅程會繼續只留在這支手機上。</p>
+ ${L.map(t=>`<label class="setrow" style="cursor:pointer"><input type="checkbox" class="upck" value="${t.id}" checked style="width:20px;height:20px"><span class="f"><b>${esc(t.name)}</b><small>${fmtShort(t.start,true)} – ${fmtShort(t.end)}・${t.receipts.length} 張收據</small></span></label>`).join('')}
+ <div style="display:flex;gap:10px;margin-top:12px"><button class="btn ghost" style="flex:1" data-x>先不要</button><button class="btn pri" style="flex:1" id="upGo">存到雲端</button></div>`,(s,c)=>{
+  s.querySelector('#upGo').onclick=()=>{const ids=[...s.querySelectorAll('.upck:checked')].map(x=>x.value);ids.forEach(id=>{const t=S.trips.find(x=>x.id===id);if(t){t.cloud=true;delete t._h}});save();c();pushSoon(0);render();if(ids.length)toast(`已開始把 ${ids.length} 趟旅程存到雲端`)}})}
+async function doLogout(){const {F}=cloud;
+ try{pushNow();if(F&&cloud.db)await Promise.race([F.waitForPendingWrites(cloud.db),new Promise((_,no)=>setTimeout(()=>no(new Error('wait')),6000))])}
+ catch(e){if(S.trips.some(t=>t.cloud&&t._dirty)||e.message==='wait'){ask('還有資料沒同步到雲端（可能沒有網路）。現在登出，這些修改會遺失。確定要登出嗎？','仍要登出',()=>finishLogout(),true);return}}
+ finishLogout()}
+async function finishLogout(){stopSync();try{if(cloud.A)await cloud.A.signOut(cloud.auth)}catch(e){}
+ cloud.user=null;cloud.status='off';S.trips=S.trips.filter(t=>!t.cloud);S.cur=S.trips[0]?S.trips[0].id:null;delete S.settings.acct;delete S.settings.uploadAsked;save();ui.view=S.trips.length?'home':'welcome';render();toast('已登出，雲端旅程已從這支手機移除')}
+function delAcctSheet(){const a=acct(),pw=a&&a.provider==='password';
+ sheet(`<h3>刪除帳號？</h3><p class="small" style="margin:-4px 0 10px">雲端上的旅程會<b>全部刪除</b>，而且無法復原。這支手機上的旅程會留下來，改成只存在手機（不再同步）。建議先備份。</p>
+ <button class="btn ghost block" id="dBk" style="margin-bottom:10px">先下載備份</button>
+ ${pw?`<label class="field"><span class="req">為了安全，請輸入密碼確認身分</span><input class="inp" id="dPw" type="password" autocomplete="current-password"></label>`:'<p class="small muted">為了安全，會先跳出 Google 視窗請你再確認一次身分。</p>'}
+ <button class="btn dng block" id="dGo">${pw?'確認並刪除帳號':'用 Google 確認身分並刪除帳號'}</button><p class="small muted" id="dMsg" style="margin:10px 0 0"></p>`,(s,c)=>{
+  const msg=t=>{s.querySelector('#dMsg').textContent=t};s.querySelector('#dBk').onclick=()=>doBackup();
+  s.querySelector('#dGo').onclick=()=>{const {A,F}=cloud,u=cloud.user;if(!u){msg('請先重新登入');return}
+   const P=s.querySelector('#dPw');if(pw&&!need(s,[!P.value&&[P,'請輸入密碼']].filter(Boolean)))return;
+   const re=pw?A.reauthenticateWithCredential(u,A.EmailAuthProvider.credential(u.email,P.value)):A.reauthenticateWithPopup(u,new A.GoogleAuthProvider());
+   re.then(async()=>{msg('刪除中…');stopSync();const sn=await F.getDocs(F.collection(cloud.db,COL,u.uid,'trips'));await Promise.all(sn.docs.map(d=>F.deleteDoc(d.ref)));await A.deleteUser(u);
+    S.trips.forEach(t=>{delete t.cloud;delete t._h;delete t._at;delete t._dirty;delete t._mt;delete t._hd});cloud.user=null;cloud.status='off';delete S.settings.acct;delete S.settings.uploadAsked;save();c();render();toast('帳號已刪除，旅程留在這支手機上')}).catch(e=>msg(fbErr(e)))}})}
+window.addEventListener('online',()=>{if(acct()&&!cloud.A)fbLoad().catch(()=>{})});
+if(acct())fbLoad().catch(()=>{rerender()});
 
 /* ---------- live exchange rate (works once hosted; preview keeps the saved rate) ---------- */
 async function fetchRate(){try{const today=new Date().toISOString().slice(0,10);if(S.settings.rateUpdated===today&&S.trips.every(t=>t.rate.auto&&t.receipts.every(r=>r.rate)))return;
