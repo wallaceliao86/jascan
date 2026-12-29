@@ -310,6 +310,15 @@ html,body{background-color:var(--bg);background-image:radial-gradient(var(--dot)
 .kstamp.ok svg{display:block;width:76px;height:76px}
 .kstamp.pend{top:12px;border:2.5px solid var(--warn);border-radius:6px;padding:3px;color:var(--warn);transform:rotate(-7deg);opacity:.92}
 .kstamp.pend span{display:block;border:1px solid var(--warn);border-radius:3px;padding:5px 12px 6px;font:700 17px/1.1 var(--hand);letter-spacing:3px}
+.hub{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:4px 0 22px}
+.hb{position:relative;display:flex;flex-direction:column;align-items:center;text-align:center;gap:3px;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px 6px 12px;color:var(--ink);box-shadow:0 1px 0 rgba(51,41,31,.06)}
+.hb:active{transform:scale(.97)}
+.hb .hi{display:grid;place-items:center;width:40px;height:40px;border-radius:50%;background:var(--pri-soft);color:var(--pri);margin-bottom:3px}
+.hb .hi svg{width:20px;height:20px}
+.hb b{font-family:var(--hand);font-size:16px;font-weight:700}
+.hb small{font-size:12px;line-height:1.35;color:var(--mute);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font-family:var(--num)}
+.hb.dim .hi{background:var(--card2);color:var(--mute)}.hb.dim b{color:var(--mute)}
+.hbadge{position:absolute;top:-8px;right:-4px;background:var(--warn);color:#fff;font-size:11px;font-weight:700;border-radius:999px;padding:2px 7px;white-space:nowrap}
 </style>
 </head>
 <body>
@@ -479,9 +488,9 @@ function go(v){ui.view=v;render();window.scrollTo(0,0)}
 function render(){ui.stale=false;
  if(!S.trips.length)ui.view='welcome';else if(ui.view==='welcome')ui.view='home';
  document.body.classList.toggle('focus',['scan','receipt','welcome'].includes(ui.view));
- $('#nav-home').classList.toggle('on',ui.view==='home');
+ $('#nav-home').classList.toggle('on',['home','settle','stats','tax'].includes(ui.view));
  $('#nav-settings').classList.toggle('on',ui.view==='settings');
- app.innerHTML=({home,scan,receipt,tax,settings,welcome}[ui.view]||home)();
+ app.innerHTML=({home,scan,receipt,tax,settle,stats,settings,welcome}[ui.view]||home)();
 }
 function welcome(){
  const w=ui.w||(ui.w={name:'',start:'',end:'',members:['我']});
@@ -511,20 +520,12 @@ function wipeSheet(first){
   const l=s.querySelector('#wpL');if(l)l.onclick=()=>{S.settings.v1Ready=true;save();c()};
  });
 }
-function home(){
- const t=trip(),B=both(t),c=B.c,o=B.o,fo=n=>inCur(B.oc,n);
- const days={};[...t.receipts].sort((a,b)=>(b.date+b.time).localeCompare(a.date+a.time)).forEach(r=>(days[r.date]=days[r.date]||[]).push(r));
- return `
- ${PREVIEW?'<div class="note warn" style="margin-bottom:12px">'+I.info+'<div><b>3.0 試用版</b>：新的手帳風格。資料和正式版分開，可以放心測試。</div></div>':''}
- <div class="top"><img src="${ICON}" alt=""><div class="t">
-  <button id="tripSw" style="text-align:left"><h1><span>${esc(t.name)}</span>${I.down}</h1></button>
-  <small>${fmtShort(t.start)} – ${fmtShort(t.end,yrOf(t.end)!==yrOf(t.start))}・${t.members.length} 人</small></div>
-  <div class="seg" role="group" aria-label="顯示幣別"><button data-cur="JPY" class="${ui.cur==='JPY'?'on':''}">¥ 日圓</button><button data-cur="TWD" class="${ui.cur==='TWD'?'on':''}">NT$</button></div>${acct()?`<button class="acctb" data-go="settings" aria-label="帳號：${esc(syncLine())}">${acctAvatar()}<span class="dot ${cloud.status}"></span></button>`:''}</div>
- <div class="torn-wrap"><div class="torn"><div class="lbl">這趟旅程到現在，一共花了</div><div class="big">${money(c.total)}</div>
-  <div class="sub">≈ ${fo(o.total)}・${t.rate.manual?`整趟匯率 1 円 ≈ NT$${(+t.rate.manual).toFixed(4)}`:`依每張收據當天匯率（平均 ${B.T.avg.toFixed(4)}）`}</div>
-  <div class="stats"><div class="stat"><b>${t.receipts.length}</b><span>張收據</span></div><div class="stat"><b>${tripDays(t)}</b><span>天的旅行</span></div>${c.unas?`<div class="stat warn"><b>${c.unas}</b><span>個品項未分配</span></div>`:`<div class="stat"><b>${c.tf?money(c.refEst):'—'}</b><span>約可退稅</span></div>`}</div></div>
-  ${postmark(t)}</div>
- <section class="card"><h2>${ht('swap','誰該給誰')} ${t.receipts.length?'<button class="btn sm soft" data-act="shareImg">產生結算圖片</button>':'<button class="btn sm soft" disabled>尚無可結算內容</button>'}</h2>
+function settle(){
+ const t=trip(),B=both(t),c=B.c;
+ return `<div class="hdr"><button class="icb" data-go="home" aria-label="返回">${I.back}</button><h1>結算</h1><span class="icb"></span></div>
+ ${c.unas?`<div class="note warn" style="margin-bottom:12px">${I.info}<div>還有 <b>${c.unas} 個品項</b>沒有分配給任何人，下面的金額還不完整。到收據手帳裡標著「未分配」的收據，選好是誰的就可以了。</div></div>`:''}
+ ${t.receipts.length?'<button class="btn pri block" data-act="shareImg" style="margin-bottom:12px">產生結算圖片</button>':''}
+ <section class="card"><h2>${ht('swap','誰該給誰')}</h2>
   ${c.tf||c.maybeN?`<div class="seg" role="group" aria-label="結算方式" style="margin:0 0 10px;width:100%"><button data-rmode="wait" class="${c.mode==='wait'?'on':''}" style="flex:1">等退完稅再結算</button><button data-rmode="est" class="${c.mode==='est'?'on':''}" style="flex:1">先用預估退稅結算</button></div>
   ${c.pendN?`<div class="note warn" style="margin:0 0 10px">${I.info}<div>還有 ${c.pendN} 張收據的退稅（約 ${money(c.pendAmt)}）尚未計入。可以等退完稅後再結算，或改成先用預估金額結算。</div></div>`:''}
   ${c.estN?`<div class="note info" style="margin:0 0 10px">${I.info}<div>含預估退稅：${c.estN} 張收據（約 ${money(c.estAmt)}）先用預估金額計算，實際領到後可能小幅變動。</div></div>`:''}
@@ -537,8 +538,28 @@ function home(){
   <table class="ptable"><thead><tr><th>成員</th><th>已付</th><th>應負擔</th><th>差額</th></tr></thead><tbody>
   ${t.members.map(m=>{const n=c.paid[m.id]-c.owed[m.id];return `<tr><td><span class="nm">${av(m,26)}${esc(m.name)}</span></td><td>${money(c.paid[m.id])}</td><td>${money(c.owed[m.id])}</td><td class="${n>0?'pos':n<0?'neg':''}"><b>${n>0?'+':''}${n<0?'−':''}${money(Math.abs(n))}</b></td></tr>`}).join('')}
   </tbody></table><p class="small muted" style="margin:8px 0 0">差額 + 是別人要還你，− 是你要付給別人（尚未扣掉已還款）。</p></section>
- ${catCard(t)}
- ${c.tf||c.maybeN?`<button class="card" data-go="tax" style="display:flex;gap:12px;align-items:center;width:100%;text-align:left"><span class="tile" style="background:var(--ok-soft);color:var(--ok)">${I.tax}</span><span style="flex:1"><b>退稅</b><span class="small muted" style="display:block">${c.tf} 張收據可退・預估 ${money(c.refEst)}${c.refGot?`・已領 ${money(c.refGot)}`:''}${c.maybeN?`・${c.maybeN} 張待確認`:''}</span></span>${I.arrow}</button>`:''}
+`}
+function stats(){
+ const t=trip();
+ return `<div class="hdr"><button class="icb" data-go="home" aria-label="返回">${I.back}</button><h1>統計</h1><span class="icb"></span></div>
+ ${t.receipts.length?catCard(t):'<section class="card"><p class="muted small" style="margin:0">還沒有收據。掃描或手動記一筆後，這裡會顯示各分類花了多少。</p></section>'}`}
+function home(){
+ const t=trip(),B=both(t),c=B.c,o=B.o,fo=n=>inCur(B.oc,n);
+ const days={};[...t.receipts].sort((a,b)=>(b.date+b.time).localeCompare(a.date+a.time)).forEach(r=>(days[r.date]=days[r.date]||[]).push(r));
+ return `
+ <div class="top"><img src="${ICON}" alt=""><div class="t">
+  <button id="tripSw" style="text-align:left"><h1><span>${esc(t.name)}</span>${I.down}</h1></button>
+  <small>${fmtShort(t.start)} – ${fmtShort(t.end,yrOf(t.end)!==yrOf(t.start))}・${t.members.length} 人</small></div>
+  <div class="seg" role="group" aria-label="顯示幣別"><button data-cur="JPY" class="${ui.cur==='JPY'?'on':''}">¥ 日圓</button><button data-cur="TWD" class="${ui.cur==='TWD'?'on':''}">NT$</button></div>${acct()?`<button class="acctb" data-go="settings" aria-label="帳號：${esc(syncLine())}">${acctAvatar()}<span class="dot ${cloud.status}"></span></button>`:''}</div>
+ <div class="torn-wrap"><div class="torn"><div class="lbl">這趟旅程到現在，一共花了</div><div class="big">${money(c.total)}</div>
+  <div class="sub">≈ ${fo(o.total)}・${t.rate.manual?`整趟匯率 1 円 ≈ NT$${(+t.rate.manual).toFixed(4)}`:`依每張收據當天匯率（平均 ${B.T.avg.toFixed(4)}）`}</div>
+  </div>
+  ${postmark(t)}</div>
+ <div class="hub">
+  <button class="hb" data-go="settle">${c.unas?`<span class="hbadge">${c.unas} 項未分配</span>`:''}<span class="hi">${HI.swap}</span><b>結算</b><small>${c.xf.length===1?`${esc(mem(c.xf[0].from).name)} → ${esc(mem(c.xf[0].to).name)} ${money(c.xf[0].amt)}`:c.xf.length?`${c.xf.length} 筆要轉帳`:t.receipts.length?'已經打平':'還沒有帳務'}</small></button>
+  <button class="hb" data-go="stats"><span class="hi">${HI.chart}</span><b>統計</b><small>${t.receipts.length} 張收據・${tripDays(t)} 天</small></button>
+  <button class="hb${c.tf||c.maybeN?'':' dim'}" data-go="tax"><span class="hi">${I.tax}</span><b>退稅</b><small>${c.tf?'約可退 '+money(c.refEst):c.maybeN?c.maybeN+' 張待確認':'沒有可退稅的收據'}</small></button>
+ </div>
  <div class="dhead"><h2>收據手帳</h2><button class="btn sm ghost" data-act="manual">${I.plus}手動記一筆</button></div>
   ${Object.keys(days).length?Object.entries(days).map(([d,rs])=>{const x=new Date(d+'T00:00'),sum=rs.reduce((v,r)=>v+(ui.cur==='JPY'?r.total:r.total*rateOf(r)),0);return `<div class="tday"><div class="dc"><div class="n">${x.getDate()}</div><div class="md">${x.getMonth()+1} 月・${WD[x.getDay()]}</div></div><div class="dcard"><div class="h"><span class="hand">共 ${rs.length} 筆</span><b>${money(sum)}</b></div>`+rs.map(r=>{const a=allocate(r);return `<button class="rc" data-open="${r.id}"><span class="tile cat-${catOf(r.cat).at(0)}">${catOf(r.cat).at(2)}</span><span class="mid"><b>${esc(r.store)}</b><span>${r.time}・${r.payers.map(p=>esc(mem(p.m).name)).join('＋')} 付${r.storeJa?'・'+esc(r.storeJa):''}</span></span><span class="rt"><b>${ui.cur==='JPY'?yen(r.total):ntR(r,r.total)}</b>${r.taxFree==='yes'?`<span class="tag ok">${r.claimed?'已退稅':'可退稅'}</span>`:r.taxFree==='maybe'?'<span class="tag warn">可能可退</span>':''} ${a.unas?`<span class="tag warn">${a.unas} 項未分配</span>`:''}</span></button>`}).join('')+'</div></div>'}).join(''):`<div class="empty">${I.rcpt}<div>還沒有收據，按下方的掃描開始記第一筆。</div></div>`}
  `;
@@ -614,6 +635,7 @@ function tax(){
  <p class="small muted" style="margin:8px 0 0">每個品項的退稅算給負責那個品項的人；實際領到的金額，依每人的預估比例分配。${c.maybeN?`另有 ${c.maybeN} 張「可能可退」待確認，沒有算在表格裡。`:''}</p>`:''}</section>
  <div class="note info">${I.info}<div>2026/11/1 起的新制：結帳先付含稅價，出境時再退。<b>同一筆購買的東西出境時要全部帶在身上</b>，少一件整筆都不能退；消耗品出境前不能拆開；購買後 90 天內要出境。</div></div>
  ${rs.length?`<div style="display:flex;justify-content:flex-end;margin:0 0 8px"><button class="btn sm ghost" data-act="tAll">${rs.every(r=>ui.tOpen[r.id])?'全部收合':'全部展開'}</button></div>`:''}
+ ${rs.length?'':'<section class="card"><p class="muted small" style="margin:0">目前沒有可退稅的收據。掃描或編輯收據時，把「免稅」設成可退稅，這裡就會出現，並幫你算每個人可以退多少。</p></section>'}
  ${rs.map((r,i)=>{const a=allocate(r),R=refInfo(r,a),others=[...new Set(r.items.flatMap(i=>i.who))].filter(w=>w!==a.pm),op=!!ui.tOpen[r.id];return `${!i||rs[i-1].date!==r.date?`<div class="day">${fmtDate(r.date)}</div>`:''}<section class="card">
   <button class="tcard" data-topen="${r.id}" aria-expanded="${op}"><span class="f"><b>${esc(r.store)}</b><small>${r.time?r.time+'・':''}${esc(mem(a.pm).name)} 付款・未稅 ${yen(a.pretax)}</small>
    <small class="st">物品 <span data-cc="${r.id}">${r.items.filter(i=>i.carry).length}</span>/${r.items.length} 已勾・領取人 ${esc(mem(R.to).name)}・${r.taxFree==='maybe'?'待確認':R.got==null?'還沒領':R.got===0?'沒退成':'已領到'}</small></span>
