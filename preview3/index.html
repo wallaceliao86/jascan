@@ -956,7 +956,7 @@ function newDraft(manual){
 /* ---------- AI: read the receipt with Gemini ---------- */
 const API='https://generativelanguage.googleapis.com/v1beta';
 /* 掃描中繼站：沒有自己金鑰時，照片經由中繼站轉給 Gemini；金鑰存在中繼站，不在 App 裡 */
-const RELAY='';
+const RELAY='https://yiqi-scan.wallace-liao86.workers.dev';
 const useRelay=()=>!S.settings.key&&!!RELAY;
 const canScan=()=>!!(S.settings.key||RELAY);
 const apiBase=()=>useRelay()?RELAY.replace(/\/$/,'')+'/v1beta':API;
