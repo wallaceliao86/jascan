@@ -685,7 +685,7 @@ function settings(){
  :`<div class="yl" style="padding:16px"><div style="display:flex;gap:14px;align-items:center"><span class="tile" style="width:52px;height:52px;border-radius:50%">${I.cloud||HI.people}</span><div><div class="hand" style="font-size:17px;font-weight:700;line-height:24px">登入，旅程就不怕手機不見</div><div class="small muted">換手機或手機遺失時，帳都還在。不登入也可以照常使用。</div></div></div><button class="btn pri block" data-act="login" style="margin-top:14px">登入或註冊</button></div>`}
  <div class="yl"><button class="yr" data-go="tripset"><span class="m"><b>${esc(t.name)}</b><small>${fmtShort(t.start)} – ${fmtShort(t.end,yrOf(t.end)!==yrOf(t.start))}・${t.members.length} 人・${t.shared?'共同編輯':rateDesc(t)}</small></span>${CHV}</button>
   <button class="ycl" id="tripSw2">${HI.swap}切換或新增旅程${SCH}</button></div>
- ${S.settings.key?'':`<div class="yl"><button class="yr" data-go="adv"><span class="m">掃描功能<small>還沒設定，點這裡設定 Gemini 金鑰</small></span><span class="tag warn">需要設定</span>${CHV}</button></div>`}
+ ${canScan()?'':`<div class="yl"><button class="yr" data-go="adv"><span class="m">掃描功能<small>還沒設定，點這裡設定 Gemini 金鑰</small></span><span class="tag warn">需要設定</span>${CHV}</button></div>`}
  <div class="yl"><label class="yr"><span class="m">收據仔細讀取模式<small>比較慢，但長收據、字小的收據比較準</small></span><span class="sw"><input type="checkbox" data-act="carefulMode" ${(S.settings.mode||'fast')==='careful'?'checked':''} aria-label="收據仔細讀取模式"><i></i></span></label></div>
  <div class="yl"><button class="yr" data-act="export"><span class="m">備份到檔案<small>上次備份：${S.settings.lastBackup?fmtDay(S.settings.lastBackup,true):'還沒備份過'}</small></span>${CHV}</button>
   <button class="yr" data-act="import"><span class="m">從備份還原<small>貼上之前複製的備份</small></span>${CHV}</button></div>
@@ -712,6 +712,7 @@ function adv(){
  return `<div class="hdr"><button class="icb" data-go="settings" aria-label="返回">${I.back}</button><h1>進階</h1><span class="icb"></span></div>
  <div class="note warn" style="margin-bottom:14px">${I.info}<div>給開發者用的設定。在「設定 → 版本」連點 5 下會出現。</div></div>
  <div class="yl" style="padding:16px">
+ ${RELAY?`<div class="note ok" style="margin:0 0 12px">${I.info}<div><b>${useRelay()?'掃描透過一起記帳的中繼站':'中繼站已設定（目前優先用你自己的金鑰）'}</b><br><span class="small">不需要金鑰就能掃描。下面的金鑰欄位留空即可；填了自己的金鑰，就會改用自己的金鑰。</span></div></div>`:''}
  ${S.settings.keyInvite&&S.settings.key?`<div class="note ok" style="margin:0">${I.info}<div><b>掃描功能已設定好</b><br><span class="small">透過邀請連結設定，不需要再輸入金鑰。</span><br><button class="linkb small" data-act="ownKey" style="margin-top:4px">改用自己的金鑰</button></div></div>`
   :`<label class="field"><span>Gemini 金鑰（只存在這支手機）</span><input class="inp" id="gKey" type="password" autocomplete="off" placeholder="AIza…" value="${esc(S.settings.key)}"></label>
   ${S.settings.key?'<button class="btn ghost block" data-act="invite">產生邀請連結（讓朋友不用輸入金鑰）</button>':''}`}
@@ -954,6 +955,12 @@ function newDraft(manual){
 }
 /* ---------- AI: read the receipt with Gemini ---------- */
 const API='https://generativelanguage.googleapis.com/v1beta';
+/* 掃描中繼站：沒有自己金鑰時，照片經由中繼站轉給 Gemini；金鑰存在中繼站，不在 App 裡 */
+const RELAY='';
+const useRelay=()=>!S.settings.key&&!!RELAY;
+const canScan=()=>!!(S.settings.key||RELAY);
+const apiBase=()=>useRelay()?RELAY.replace(/\/$/,'')+'/v1beta':API;
+const keyH=(h={})=>{if(!useRelay())h['x-goog-api-key']=S.settings.key;return h};
 const FB_LITE=['gemini-3.5-flash-lite','gemini-3.1-flash-lite','gemini-flash-lite-latest'];
 const FB_FLASH=['gemini-3.8-flash','gemini-3.6-flash','gemini-flash-latest'];
 const isLite=m=>/lite/.test(m);
@@ -1005,8 +1012,8 @@ function callModel(model,parts,o={}){return new Promise((ok,bad)=>{
    if(j.error){fail(new AIError(j.error.code===429?'quota':'busy',model+' '+(j.error.message||'發生錯誤')));return}
    for(const q of (j.candidates&&j.candidates[0]&&j.candidates[0].content&&j.candidates[0].content.parts)||[])if(q.text&&!q.thought)txt+=q.text;
    o.onText&&o.onText(txt)}};
- x.open('POST',`${API}/models/${model}:streamGenerateContent?alt=sse`);
- x.setRequestHeader('Content-Type','application/json');x.setRequestHeader('x-goog-api-key',S.settings.key);
+ x.open('POST',`${apiBase()}/models/${model}:streamGenerateContent?alt=sse`);
+ x.setRequestHeader('Content-Type','application/json');if(!useRelay())x.setRequestHeader('x-goog-api-key',S.settings.key);
  x.upload.onprogress=e=>{if(e.lengthComputable&&o.onUp)o.onUp(e.loaded/e.total)};
  x.upload.onload=()=>{o.onUpDone&&o.onUpDone()};
  x.onprogress=()=>{if(done||x.status!==200)return;if(!first){first=true;o.onFirst&&o.onFirst()}eat()};
@@ -1112,9 +1119,9 @@ function testImage(){const c=document.createElement('canvas');c.width=480;c.heig
  [['※おにぎり 鮭','¥168'],['※緑茶 500ml','¥140'],['レジ袋','¥5']].forEach(([a,b],i)=>{x.fillText(a,30,130+i*36);x.fillText(b,380,130+i*36)});
  x.font=`bold 24px ${F}`;x.fillText('合計',30,270);x.fillText('¥313',370,270);return c.toDataURL('image/jpeg',.85).split(',')[1]}
 async function testKey(btn){
- const key=($('#gKey')&&$('#gKey').value.trim())||S.settings.key;if(!key){toast('請先貼上 Gemini 金鑰');return}
- S.settings.key=key;save();btn.disabled=true;btn.textContent='連線中…';
- try{const res=await fetch(`${API}/models?pageSize=200`,{headers:{'x-goog-api-key':key}});const j=await res.json().catch(()=>({}));
+ const key=($('#gKey')&&$('#gKey').value.trim())||S.settings.key;if(!key&&!RELAY){toast('請先貼上 Gemini 金鑰');return}
+ if(key)S.settings.key=key;save();btn.disabled=true;btn.textContent='連線中…';
+ try{const res=await fetch(`${apiBase()}/models?pageSize=200`,{headers:keyH()});const j=await res.json().catch(()=>({}));
   if(!res.ok)throw new Error(res.status===400||res.status===403?'金鑰不正確或沒有權限':'Google 回覆錯誤 '+res.status);
   const ver=m=>{const v=m.match(/(\d+(?:\.\d+)?)/);return v?parseFloat(v[1]):0};
   const ms=(j.models||[]).filter(m=>(m.supportedGenerationMethods||[]).includes('generateContent')).map(m=>m.name.replace('models/',''))
@@ -1129,13 +1136,13 @@ async function testKey(btn){
  }catch(e){btn.disabled=false;btn.textContent='測試連線（並更新可用模型）';sheet(`<h3>連線失敗</h3><p class="muted">${esc(e.message==='Failed to fetch'||e.message==='Load failed'?'連不上 Google，請確認手機有網路。':e.message)}</p><button class="btn pri block" data-x>知道了</button>`)}
 }
 async function diagnose(){
- if(!S.settings.key){toast('請先貼上 Gemini 金鑰');return}
+ if(!canScan()){toast('請先貼上 Gemini 金鑰');return}
  const rows=[['net','1. 連到 Google'],['text','2. AI 回覆文字（'+modelLabel(liteModels()[0])+'）'],['img','3. 上傳並讀取小收據']];
  sheet(`<h3>連線診斷</h3><p class="small muted" style="margin-top:-6px">會用掉 2 次免費額度。請保持這個畫面，大約 10–40 秒。</p>${rows.map(([k,l])=>`<div class="setrow"><span class="f">${l}<small id="dg-${k}-d"></small></span><b id="dg-${k}">等待中</b></div>`).join('')}<p class="small" id="dg-sum" style="margin:12px 0"></p><button class="btn pri block" data-x>關閉</button>`);
  const set=(k,v,d,ok)=>{const a=document.getElementById('dg-'+k),b=document.getElementById('dg-'+k+'-d');if(a){a.textContent=v;a.className=ok===false?'neg':ok?'okc':''}if(b&&d!=null)b.textContent=d};
  const sec=t=>((Date.now()-t)/1000).toFixed(1)+' 秒';const res={};
  set('net','測試中…');let t=Date.now();
- try{const r=await fetch(`${API}/models?pageSize=1`,{headers:{'x-goog-api-key':S.settings.key}});if(!r.ok)throw new Error('Google 回覆 '+r.status);res.net=(Date.now()-t)/1000;set('net',sec(t),'網路正常',true)}
+ try{const r=await fetch(`${apiBase()}/models?pageSize=1`,{headers:keyH()});if(!r.ok)throw new Error('Google 回覆 '+r.status);res.net=(Date.now()-t)/1000;set('net',sec(t),'網路正常',true)}
  catch(e){set('net','失敗',e.message==='Load failed'||e.message==='Failed to fetch'?'連不上 Google':e.message,false);document.getElementById('dg-sum').textContent='手機連不到 Google，請確認網路後再試。';return}
  const one=async(k,parts,m)=>{const t0=Date.now();let up=null,fb=null;set(k,'測試中…');
   const ctrl=new AbortController();const to=setTimeout(()=>ctrl.abort('slow'),45000);
@@ -1249,7 +1256,7 @@ document.addEventListener('click',e=>{
    sheet(`<h3>邀請朋友試用</h3><p class="small" style="margin:-4px 0 10px">朋友點開這個連結，掃描功能就會自動設定好，不用自己申請金鑰。</p><div class="note warn">${I.info}<div class="small"><b>只傳給你信任的人</b><br>連結裡含有你的金鑰，拿到的人都會用到你的免費額度。不要貼到群組公告或社群。</div></div><button class="btn pri block" id="ivShare">分享連結</button><button class="btn ghost block" id="ivCopy" style="margin-top:8px">複製連結</button>`,(sh,c)=>{
     sh.querySelector('#ivShare').onclick=async()=>{try{if(navigator.share){await navigator.share({title:'一起記帳 3.0 試用',text:'一起記帳 3.0 試用，點這個連結就能開始：',url:link});c();return}}catch(e){if(e.name==='AbortError')return}try{await navigator.clipboard.writeText(link);toast('已複製邀請連結');c()}catch(e){toast('無法分享，請改用複製')}};
     sh.querySelector('#ivCopy').onclick=async()=>{try{await navigator.clipboard.writeText(link);toast('已複製邀請連結');c()}catch(e){sheet(`<h3>複製這個連結</h3><textarea class="inp" readonly>${esc(link)}</textarea>`)}}});break}
-  case 'analyze':if(!S.settings.key){sheet(`<h3>還沒設定掃描功能</h3><p class="muted">請用邀請你的人傳來的連結重新打開一次，就會自動設定好；或到「設定」貼上你自己的 Gemini 免費金鑰。</p><div style="display:flex;gap:10px"><button class="btn ghost" style="flex:1" id="mnl2">手動記一筆</button><button class="btn pri" style="flex:1" id="toSet">去設定</button></div>`,(s,c)=>{s.querySelector('#toSet').onclick=()=>{c();go('settings')};s.querySelector('#mnl2').onclick=()=>{c();openReceipt(newDraft(true),true)}});break}
+  case 'analyze':if(!canScan()){sheet(`<h3>還沒設定掃描功能</h3><p class="muted">請用邀請你的人傳來的連結重新打開一次，就會自動設定好；或到「設定」貼上你自己的 Gemini 免費金鑰。</p><div style="display:flex;gap:10px"><button class="btn ghost" style="flex:1" id="mnl2">手動記一筆</button><button class="btn pri" style="flex:1" id="toSet">去設定</button></div>`,(s,c)=>{s.querySelector('#toSet').onclick=()=>{c();go('settings')};s.querySelector('#mnl2').onclick=()=>{c();openReceipt(newDraft(true),true)}});break}
    analyze();break;
   case 'reanalyze':analyze();break;
   case 'reanalyzeCareful':analyze({careful:true});break;
