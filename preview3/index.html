@@ -319,6 +319,7 @@ html,body{background-color:var(--bg);background-image:radial-gradient(var(--dot)
 .hb small{font-size:12px;line-height:1.35;color:var(--mute);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font-family:var(--num)}
 .hb.dim .hi{background:var(--card2);color:var(--mute)}.hb.dim b{color:var(--mute)}
 .hbadge{position:absolute;top:-8px;right:-4px;background:var(--warn);color:#fff;font-size:11px;font-weight:700;border-radius:999px;padding:2px 7px;white-space:nowrap}
+.av.ph{position:relative;overflow:hidden}.av.ph img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;border-radius:50%}
 </style>
 </head>
 <body>
@@ -401,7 +402,9 @@ const ntR=(r,n)=>twd(n*rateOf(r));
 const inCur=(cur,n)=>cur==='JPY'?yen(n):twd(n);
 const money=n=>inCur(ui.cur,n);
 const avl=m=>{const c=m.name.slice(0,1);const clash=(trip()?.members||[]).some(o=>o.id!==m.id&&o.name.slice(0,1)===c);return clash?m.name.slice(0,2):c};
-const av=(m,sz)=>{const l=avl(m);return `<span class="av" style="${sz?`;width:${sz}px;height:${sz}px`:''}${l.length>1?';font-size:10px;letter-spacing:-.5px':''}">${esc(l)}</span>`};
+const meId=t=>{t=t||trip();if(!t||!t.members.length)return null;return t.meId&&t.members.some(m=>m.id===t.meId)?t.meId:t.members[0].id};
+const myPhoto=()=>{const a=S.settings.acct;return a&&a.photo?a.photo:''};
+const av=(m,sz)=>{const l=avl(m),ph=m.id===meId()&&myPhoto();return `<span class="av${ph?' ph':''}" style="${sz?`;width:${sz}px;height:${sz}px`:''}${l.length>1?';font-size:10px;letter-spacing:-.5px':''}">${esc(l)}${ph?`<img src="${esc(ph)}" alt="" referrerpolicy="no-referrer" onerror="this.remove()">`:''}</span>`};
 const WD='日一二三四五六';
 const tripDays=t=>{if(!t.start)return '—';const a=new Date(t.start+'T00:00'),b=new Date((t.end||t.start)+'T00:00');return Math.max(1,Math.round((b-a)/864e5)+1)};
 const postmark=t=>{const d=t.start?t.start.replace(/-0?/g,'.'):'';const w=[24,36,48,60].map(y=>`<path d="M0 ${y} q6 -5 12 0 t12 0 t12 0 t12 0"/>`).join('');
@@ -661,7 +664,7 @@ function settings(){
   <label class="field"><span>旅程名稱</span><input class="inp" id="tName" value="${esc(t.name)}"></label>
   <div class="row2"><div class="field"><span>開始</span>${dateField('id="tStart"',t.start,false)}</div><div class="field"><span>結束</span>${dateField(`id="tEnd" min="${t.start}"`,t.end,yrOf(t.end)!==yrOf(t.start))}</div></div>
   <div class="small muted" style="margin-bottom:4px">成員</div>
-  ${t.members.map(m=>`<div class="setrow">${av(m)}<span class="f">${esc(m.name)}</span><button class="btn sm ghost" data-renmem="${m.id}">改名</button><button class="btn sm ghost" data-rmmem="${m.id}">移除</button></div>`).join('')}
+  ${t.members.map(m=>`<div class="setrow">${av(m)}<span class="f">${esc(m.name)}${m.id===meId(t)?' <span class="tag">你</span>':''}</span><button class="btn sm ghost" data-renmem="${m.id}">改名</button><button class="btn sm ghost" data-rmmem="${m.id}">移除</button></div>`).join('')}
   <div style="display:flex;gap:8px;margin-top:8px"><input class="inp" id="newMem" placeholder="新成員名字"><button class="btn soft" data-act="addMem">加入</button></div>
   <button class="btn ghost dngt block" data-act="delTrip" style="margin-top:14px">刪除這趟旅程</button>
  </section>
@@ -994,7 +997,7 @@ async function diagnose(){
 
 /* ---------- settlement picture ---------- */
 function rr(x,X,Y,W,H,R){x.beginPath();x.moveTo(X+R,Y);x.arcTo(X+W,Y,X+W,Y+H,R);x.arcTo(X+W,Y+H,X,Y+H,R);x.arcTo(X,Y+H,X,Y,R);x.arcTo(X,Y,X+W,Y,R);x.closePath()}
-function drawSettle(){
+function drawSettle(img){
  const t=trip(),B=both(t),c=B.J,T=B.T,F='"Noto Sans TC",-apple-system,"PingFang TC","Microsoft JhengHei",sans-serif',FH='"LXGW WenKai TC",'+F,FN='Figtree,'+F;
  const W=1080,P=56,xf=c.xf,ms=t.members;
  const xh=96+(xf.length?xf.length*112:110)+16,mh=100+ms.length*92+16,H=430+xh+40+mh+110+((c.tf||c.maybeN)?40:0);
@@ -1009,7 +1012,7 @@ function drawSettle(){
  x.fillStyle='#736250';x.font=`400 34px ${F}`;x.fillText('≈ '+twd(T.total),P+tw+24,316);
  let y=430;
  const card=(h)=>{x.fillStyle='#FFFDF8';rr(x,P-16,y,W-2*(P-16),h,14);x.fill()};
- const avd=(m,cx,cy,r)=>{x.fillStyle='#EFE2D0';x.beginPath();x.arc(cx,cy,r,0,Math.PI*2);x.fill();x.fillStyle='#33291F';const l=avl(m);x.font=`700 ${l.length>1?22:28}px ${F}`;x.textAlign='center';x.fillText(l,cx,cy+10);x.textAlign='left'};
+ const avd=(m,cx,cy,r)=>{if(img&&m.id===meId(t)){x.save();x.beginPath();x.arc(cx,cy,r,0,Math.PI*2);x.clip();x.drawImage(img,cx-r,cy-r,r*2,r*2);x.restore();return}x.fillStyle='#EFE2D0';x.beginPath();x.arc(cx,cy,r,0,Math.PI*2);x.fill();x.fillStyle='#33291F';const l=avl(m);x.font=`700 ${l.length>1?22:28}px ${F}`;x.textAlign='center';x.fillText(l,cx,cy+10);x.textAlign='left'};
  card(xh);
  x.fillStyle='#33291F';x.font=`700 40px ${FH}`;x.fillText('誰該給誰',P+20,y+64);y+=96;
  if(!xf.length){x.fillStyle='#736250';x.font=`400 32px ${F}`;x.fillText('大家已經打平，沒有人欠錢。',P+20,y+44);y+=110}
@@ -1029,8 +1032,11 @@ function drawSettle(){
  x.textAlign='right';x.fillText('一起記帳・'+new Date().toLocaleDateString('zh-TW'),W-P,y);x.textAlign='left';
  return cv;
 }
-function shareImage(){
- const cv=drawSettle(),url=cv.toDataURL('image/png');
+function loadMyPhoto(){const u=myPhoto();if(!u)return Promise.resolve(null);
+ return new Promise(r=>{const im=new Image();im.crossOrigin='anonymous';im.referrerPolicy='no-referrer';const tm=setTimeout(()=>r(null),4000);im.onload=()=>{clearTimeout(tm);r(im)};im.onerror=()=>{clearTimeout(tm);r(null)};im.src=u.replace(/=s\d+(-c)?$/,'=s200-c')})}
+async function shareImage(){
+ const img=await loadMyPhoto();let cv=drawSettle(img),url;
+ try{url=cv.toDataURL('image/png')}catch(e){cv=drawSettle(null);url=cv.toDataURL('image/png')}
  sheet(`<h3>結算圖片</h3><img src="${url}" alt="結算圖片" style="width:100%;border-radius:14px;border:1px solid var(--line);display:block">
  <p class="small muted">在 iPhone 上可以<b>長按圖片</b>，選「儲存到照片」或「分享」，再貼到 LINE 群組。</p>
  <button class="btn pri block" id="shGo">分享…</button>`,(s,c)=>s.querySelector('#shGo').onclick=()=>{
@@ -1074,7 +1080,7 @@ document.addEventListener('click',e=>{
  if(d.refto){const [id,m]=d.refto.split(':');t.receipts.find(y=>y.id===id).refTo=m;save();render();return}
  if(d.refest){const x=t.receipts.find(y=>y.id===d.refest);x.refGot='est';if(x.taxFree==='maybe')x.taxFree='yes';save();render();toast('已記為領到預估金額');return}
  if(d.refclr){t.receipts.find(y=>y.id===d.refclr).refGot=null;save();render();return}
- if(d.renmem){const m=mem(d.renmem);sheet(`<h3>改名</h3><input class="inp" id="rnV" value="${esc(m.name)}"><button class="btn pri block" id="rnOk" style="margin-top:12px">完成</button>`,(s,c)=>s.querySelector('#rnOk').onclick=()=>{const v=s.querySelector('#rnV').value.trim();if(v){m.name=v;save()}c();render()});return}
+ if(d.renmem){const m=mem(d.renmem);sheet(`<h3>改名</h3><input class="inp" id="rnV" value="${esc(m.name)}"><button class="btn pri block" id="rnOk" style="margin-top:12px">完成</button>${m.id!==meId(t)?'<button class="btn ghost block" id="rnMe" style="margin-top:8px">這位是我</button><p class="small muted" style="margin:6px 0 0">標成「我」的成員，用 Google 登入時會顯示你的 Google 頭貼。</p>':''}`,(s,c)=>{const me=s.querySelector('#rnMe');if(me)me.onclick=()=>{t.meId=m.id;save();c();render();toast(`已把 ${m.name} 設成你`)};s.querySelector('#rnOk').onclick=()=>{const v=s.querySelector('#rnV').value.trim();if(v){m.name=v;save()}c();render()}});return}
  if(d.rmmem){const used=t.receipts.some(x=>x.payers.some(p=>p.m===d.rmmem)||x.items.some(i=>i.who.includes(d.rmmem)));
   if(used){sheet(`<h3>還不能移除 ${esc(mem(d.rmmem).name)}</h3><p class="muted">他還有付過的收據或負責的品項。請先到那些收據把品項改給別人、付款人換人，再回來移除。</p><button class="btn pri block" data-x>知道了</button>`);return}
   if(t.members.length<=1){toast('至少要有一位成員');return}
