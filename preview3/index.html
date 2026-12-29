@@ -377,6 +377,7 @@ const CAT_RX=[['drug',/藥|薬|ドラッグ|マツモトキヨシ|マツキヨ|�
  ['shop',/ユニクロ|uniqlo|ドン・キホーテ|ドンキ|唐吉訶德|ビックカメラ|ヨドバシ|無印|\bGU\b|百貨|イオン|aeon|購物|ニトリ|ABC-MART|大丸|三越|パルコ|parco|ロフト|東急ハンズ|ハンズ/i]];
 function guessCat(r){const txt=[r.store,r.storeJa,...(r.items||[]).slice(0,6).flatMap(i=>[i.zh,i.ja])].join(' ');const m=CAT_RX.find(([,rx])=>rx.test(txt));return m?m[0]:'other'}
 const migrate=()=>{S.settings=Object.assign({key:'',cur:'JPY',mode:'fast'},S.settings||{});{const st=S.settings;if(st.model){if(/lite/.test(st.model))st.fastModel=st.fastModel||st.model;else st.carefulModel=st.carefulModel||st.model;delete st.model}if(st.models&&!st.models.some(m=>/lite/.test(m)))st.models=[...st.models.slice(0,4)]}S.trips.forEach(t=>t.receipts.forEach(r=>{if(r.printed===undefined)r.printed=r.manual?null:r.total;negToAdj(r);r.adjust.forEach(a=>{if(a.item!==undefined){a.items=a.item?[a.item]:null;delete a.item}});if(!r.rate&&(t.rate.auto||S.settings.rateAuto))r.rate=t.rate.auto||S.settings.rateAuto;if(r.claimed&&r.refGot==null)r.refGot='est';delete r.claimed;if(!r.cat)r.cat=guessCat(r);fixTotal(r)}))};migrate();
+let INVITED=false;{const m=/[#&]k=([^&]+)/.exec(location.hash);if(m){let k='';try{k=decodeURIComponent(m[1]).trim()}catch(e){}if(/^AIza[\w-]{20,}$/.test(k)){S.settings.key=k;S.settings.keyInvite=true;try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}INVITED=true}try{history.replaceState(null,'',location.pathname+location.search)}catch(e){}}}
 const ui={tOpen:{},view:'home',cur:(S.settings&&S.settings.cur)||'JPY',draft:null,photos:[],back:'home',from:null};
 const trip=()=>S.trips.find(t=>t.id===S.cur)||S.trips[0];
 const newRate=()=>({auto:S.settings.rateAuto||null,updated:S.settings.rateUpdated||null,manual:null});
@@ -648,7 +649,9 @@ function settings(){
   ${r.manual?`<label class="field"><span>1 日圓 = 多少新台幣</span><input class="inp" id="mRate" inputmode="decimal" value="${r.manual}"></label>`:''}
  </section>
  <section class="card"><h2>${ht('spark','AI 辨識')}</h2>
-  <label class="field"><span>Gemini 金鑰（只存在這支手機）</span><input class="inp" id="gKey" type="password" autocomplete="off" placeholder="AIza…" value="${esc(S.settings.key)}"></label>
+  ${S.settings.keyInvite&&S.settings.key?`<div class="note ok" style="margin-bottom:12px">${I.info}<div><b>掃描功能已設定好</b><br><span class="small">透過邀請連結設定，不需要再輸入金鑰。</span><br><button class="linkb small" data-act="ownKey" style="margin-top:4px">改用自己的金鑰</button></div></div>`
+  :`<label class="field"><span>Gemini 金鑰（只存在這支手機）</span><input class="inp" id="gKey" type="password" autocomplete="off" placeholder="AIza…" value="${esc(S.settings.key)}"></label>
+  ${S.settings.key?'<button class="btn ghost block" data-act="invite" style="margin-bottom:8px">產生邀請連結（讓朋友不用輸入金鑰）</button>':''}`}
   <div class="row2"><label class="field"><span>快速模式用</span><select class="inp" id="gFast">${liteModels().map(v=>`<option value="${v}" ${liteModels()[0]===v?'selected':''}>${modelLabel(v)}</option>`).join('')}</select></label>
   <label class="field"><span>仔細模式用</span><select class="inp" id="gCareful">${flashModels().map(v=>`<option value="${v}" ${flashModels()[0]===v?'selected':''}>${modelLabel(v)}</option>`).join('')}</select></label></div>
   <div class="field"><span class="small muted" style="display:block;margin-bottom:4px">讀取模式</span><div class="seg" role="group" style="display:flex">${[['fast','快速（建議）'],['careful','仔細（較慢較準）']].map(([v,l])=>`<button style="flex:1" data-mode="${v}" class="${(S.settings.mode||'fast')===v?'on':''}">${l}</button>`).join('')}</div></div>
@@ -970,38 +973,38 @@ async function diagnose(){
 /* ---------- settlement picture ---------- */
 function rr(x,X,Y,W,H,R){x.beginPath();x.moveTo(X+R,Y);x.arcTo(X+W,Y,X+W,Y+H,R);x.arcTo(X+W,Y+H,X,Y+H,R);x.arcTo(X,Y+H,X,Y,R);x.arcTo(X,Y,X+W,Y,R);x.closePath()}
 function drawSettle(){
- const t=trip(),B=both(t),c=B.J,T=B.T,F='-apple-system,"PingFang TC","Noto Sans TC","Microsoft JhengHei",sans-serif';
+ const t=trip(),B=both(t),c=B.J,T=B.T,F='"Noto Sans TC",-apple-system,"PingFang TC","Microsoft JhengHei",sans-serif',FH='"LXGW WenKai TC",'+F,FN='Figtree,'+F;
  const W=1080,P=56,xf=c.xf,ms=t.members;
  const xh=96+(xf.length?xf.length*112:110)+16,mh=100+ms.length*92+16,H=430+xh+40+mh+110+((c.tf||c.maybeN)?40:0);
  const cv=document.createElement('canvas');cv.width=W;cv.height=H;const x=cv.getContext('2d');
- x.fillStyle='#EDF0F5';x.fillRect(0,0,W,H);
- const g=x.createLinearGradient(0,0,W,380);g.addColorStop(0,'#0A6AD6');g.addColorStop(1,'#0B2A5C');x.fillStyle=g;x.fillRect(0,0,W,380);
- x.fillStyle='#EDF0F5';for(let i=0;i<W;i+=28){x.beginPath();x.arc(i+14,380,13,0,Math.PI*2);x.fill()}
- x.fillStyle='#fff';x.font=`700 54px ${F}`;x.fillText(t.name,P,110);
- x.globalAlpha=.85;x.font=`400 32px ${F}`;x.fillText(`${t.start.replace(/-/g,'/')} – ${t.end.slice(5).replace('-','/')}・${ms.length} 人・${t.receipts.length} 張收據`,P,162);
- x.font=`400 30px ${F}`;x.fillText('總花費',P,236);x.globalAlpha=1;
- x.font=`700 76px ${F}`;x.fillText(yen(c.total),P,318);const tw=x.measureText(yen(c.total)).width;
- x.globalAlpha=.85;x.font=`400 34px ${F}`;x.fillText('≈ '+twd(T.total),P+tw+24,316);x.globalAlpha=1;
+ x.fillStyle='#EAD9C2';x.fillRect(0,0,W,H);
+ x.fillStyle='#FFFDF8';x.fillRect(0,0,W,380);x.fillStyle='rgba(233,150,122,.55)';x.save();x.translate(W-210,18);x.rotate(.06);x.fillRect(0,0,150,40);x.restore();
+ x.fillStyle='#EAD9C2';for(let i=0;i<W;i+=28){x.beginPath();x.arc(i+14,380,13,0,Math.PI*2);x.fill()}
+ x.fillStyle='#33291F';x.font=`700 56px ${FH}`;x.fillText(t.name,P,110);
+ x.fillStyle='#736250';x.font=`400 32px ${F}`;x.fillText(`${t.start.replace(/-/g,'/')} – ${t.end.slice(5).replace('-','/')}・${ms.length} 人・${t.receipts.length} 張收據`,P,162);
+ x.font=`400 32px ${FH}`;x.fillText('這趟旅程一共花了',P,236);
+ x.fillStyle='#33291F';x.font=`800 76px ${FN}`;x.fillText(yen(c.total),P,318);const tw=x.measureText(yen(c.total)).width;
+ x.fillStyle='#736250';x.font=`400 34px ${F}`;x.fillText('≈ '+twd(T.total),P+tw+24,316);
  let y=430;
- const card=(h)=>{x.fillStyle='#fff';rr(x,P-16,y,W-2*(P-16),h,28);x.fill()};
- const avd=(m,cx,cy,r)=>{x.fillStyle=m.color;x.beginPath();x.arc(cx,cy,r,0,Math.PI*2);x.fill();x.fillStyle='#fff';const l=avl(m);x.font=`700 ${l.length>1?22:28}px ${F}`;x.textAlign='center';x.fillText(l,cx,cy+10);x.textAlign='left'};
+ const card=(h)=>{x.fillStyle='#FFFDF8';rr(x,P-16,y,W-2*(P-16),h,14);x.fill()};
+ const avd=(m,cx,cy,r)=>{x.fillStyle='#EFE2D0';x.beginPath();x.arc(cx,cy,r,0,Math.PI*2);x.fill();x.fillStyle='#33291F';const l=avl(m);x.font=`700 ${l.length>1?22:28}px ${F}`;x.textAlign='center';x.fillText(l,cx,cy+10);x.textAlign='left'};
  card(xh);
- x.fillStyle='#0F1B2D';x.font=`700 38px ${F}`;x.fillText('誰該給誰',P+20,y+64);y+=96;
- if(!xf.length){x.fillStyle='#69768A';x.font=`400 32px ${F}`;x.fillText('大家已經打平，沒有人欠錢。',P+20,y+44);y+=110}
- xf.forEach((f,i)=>{const a=mem(f.from),b=mem(f.to);if(i){x.fillStyle='#E5E9F0';x.fillRect(P+20,y,W-2*P-40,2)}
-  avd(a,P+50,y+56,30);x.fillStyle='#0F1B2D';x.font=`600 34px ${F}`;x.fillText(a.name,P+96,y+68);let ax=P+96+x.measureText(a.name).width+20;
-  x.fillStyle='#69768A';x.fillText('→',ax,y+68);ax+=54;avd(b,ax+30,y+56,30);x.fillStyle='#0F1B2D';x.font=`600 34px ${F}`;x.fillText(b.name,ax+76,y+68);
-  x.textAlign='right';x.font=`700 38px ${F}`;x.fillText(yen(f.amt),W-P-20,y+58);x.fillStyle='#69768A';x.font=`400 26px ${F}`;x.fillText('≈ '+twd(pairAmt(T,f.from,f.to,f.amt*T.avg)),W-P-20,y+94);x.textAlign='left';y+=112});
+ x.fillStyle='#33291F';x.font=`700 40px ${FH}`;x.fillText('誰該給誰',P+20,y+64);y+=96;
+ if(!xf.length){x.fillStyle='#736250';x.font=`400 32px ${F}`;x.fillText('大家已經打平，沒有人欠錢。',P+20,y+44);y+=110}
+ xf.forEach((f,i)=>{const a=mem(f.from),b=mem(f.to);if(i){x.fillStyle='#E2D6C3';x.fillRect(P+20,y,W-2*P-40,2)}
+  avd(a,P+50,y+56,30);x.fillStyle='#33291F';x.font=`600 34px ${F}`;x.fillText(a.name,P+96,y+68);let ax=P+96+x.measureText(a.name).width+20;
+  x.fillStyle='#736250';x.fillText('→',ax,y+68);ax+=54;avd(b,ax+30,y+56,30);x.fillStyle='#33291F';x.font=`600 34px ${F}`;x.fillText(b.name,ax+76,y+68);
+  x.textAlign='right';x.font=`700 38px ${F}`;x.fillText(yen(f.amt),W-P-20,y+58);x.fillStyle='#736250';x.font=`400 26px ${F}`;x.fillText('≈ '+twd(pairAmt(T,f.from,f.to,f.amt*T.avg)),W-P-20,y+94);x.textAlign='left';y+=112});
  y=430+xh+40;card(mh);
- x.fillStyle='#0F1B2D';x.font=`700 38px ${F}`;x.fillText('每個人的帳',P+20,y+64);
- x.fillStyle='#69768A';x.font=`400 26px ${F}`;x.textAlign='right';[['已付',600],['應負擔',800],['差額',W-P-20]].forEach(([l,cx])=>x.fillText(l,cx,y+64));x.textAlign='left';y+=100;
- ms.forEach(m=>{const n=c.paid[m.id]-c.owed[m.id];x.fillStyle='#E5E9F0';x.fillRect(P+20,y,W-2*P-40,2);avd(m,P+48,y+46,26);
-  x.fillStyle='#0F1B2D';x.font=`500 32px ${F}`;x.fillText(m.name,P+90,y+57);x.textAlign='right';x.fillText(yen(c.paid[m.id]),600,y+57);x.fillText(yen(c.owed[m.id]),800,y+57);
-  x.fillStyle=n>0?'#0A5FC2':n<0?'#D93D42':'#0F1B2D';x.font=`700 32px ${F}`;x.fillText((n>0?'+':n<0?'−':'')+yen(Math.abs(n)),W-P-20,y+57);x.textAlign='left';y+=92});
- y=430+xh+40+mh+64;x.fillStyle='#69768A';x.font=`400 24px ${F}`;
+ x.fillStyle='#33291F';x.font=`700 40px ${FH}`;x.fillText('每個人的帳',P+20,y+64);
+ x.fillStyle='#736250';x.font=`400 26px ${F}`;x.textAlign='right';[['已付',600],['應負擔',800],['差額',W-P-20]].forEach(([l,cx])=>x.fillText(l,cx,y+64));x.textAlign='left';y+=100;
+ ms.forEach(m=>{const n=c.paid[m.id]-c.owed[m.id];x.fillStyle='#E2D6C3';x.fillRect(P+20,y,W-2*P-40,2);avd(m,P+48,y+46,26);
+  x.fillStyle='#33291F';x.font=`500 32px ${F}`;x.fillText(m.name,P+90,y+57);x.textAlign='right';x.fillText(yen(c.paid[m.id]),600,y+57);x.fillText(yen(c.owed[m.id]),800,y+57);
+  x.fillStyle=n>0?'#0B7568':n<0?'#9E3522':'#33291F';x.font=`700 32px ${F}`;x.fillText((n>0?'+':n<0?'−':'')+yen(Math.abs(n)),W-P-20,y+57);x.textAlign='left';y+=92});
+ y=430+xh+40+mh+64;x.fillStyle='#736250';x.font=`400 24px ${F}`;
  x.fillText(`${t.rate.manual?'整趟匯率 1 円 ≈ NT$'+(+t.rate.manual).toFixed(4):'台幣依每張收據當天匯率'}${t.repaid.length?'・已扣除已還款':''}`,P,y);
  if(c.tf||c.maybeN){y+=40;x.textAlign='left';x.fillText(c.mode==='est'?`結算方式：先用預估退稅結算${c.estN?`（含預估退稅 ${yen(c.estAmt)}）`:''}`:`結算方式：等退完稅再結算${c.pendN?`・還有 ${c.pendN} 張退稅（約 ${yen(c.pendAmt)}）未計入`:''}`,P,y)}
- x.textAlign='right';x.fillText('JaScan・'+new Date().toLocaleDateString('zh-TW'),W-P,y);x.textAlign='left';
+ x.textAlign='right';x.fillText('一起記帳・'+new Date().toLocaleDateString('zh-TW'),W-P,y);x.textAlign='left';
  return cv;
 }
 function shareImage(){
@@ -1056,7 +1059,12 @@ document.addEventListener('click',e=>{
   ask(`移除 ${esc(mem(d.rmmem).name)}？`,'移除',()=>{t.members=t.members.filter(m=>m.id!==d.rmmem);save();render()},true);return}
  switch(d.act){
   case 'manual':openReceipt(newDraft(true),true);break;
-  case 'analyze':if(!S.settings.key){sheet(`<h3>還沒設定 Gemini 金鑰</h3><p class="muted">要讀收據，需要先到「設定」貼上你的 Gemini 免費金鑰。</p><div style="display:flex;gap:10px"><button class="btn ghost" style="flex:1" id="mnl2">手動記一筆</button><button class="btn pri" style="flex:1" id="toSet">去設定</button></div>`,(s,c)=>{s.querySelector('#toSet').onclick=()=>{c();go('settings')};s.querySelector('#mnl2').onclick=()=>{c();openReceipt(newDraft(true),true)}});break}
+  case 'ownKey':ask('改用自己的 Gemini 金鑰？邀請連結設定的金鑰會從這支手機移除。','改用',()=>{S.settings.key='';delete S.settings.keyInvite;save();render()});break;
+  case 'invite':{const link=location.origin+location.pathname+'#k='+encodeURIComponent(S.settings.key);
+   sheet(`<h3>邀請朋友試用</h3><p class="small" style="margin:-4px 0 10px">朋友點開這個連結，掃描功能就會自動設定好，不用自己申請金鑰。</p><div class="note warn">${I.info}<div class="small"><b>只傳給你信任的人</b><br>連結裡含有你的金鑰，拿到的人都會用到你的免費額度。不要貼到群組公告或社群。</div></div><button class="btn pri block" id="ivShare">分享連結</button><button class="btn ghost block" id="ivCopy" style="margin-top:8px">複製連結</button>`,(sh,c)=>{
+    sh.querySelector('#ivShare').onclick=async()=>{try{if(navigator.share){await navigator.share({title:'一起記帳 3.0 試用',text:'一起記帳 3.0 試用，點這個連結就能開始：',url:link});c();return}}catch(e){if(e.name==='AbortError')return}try{await navigator.clipboard.writeText(link);toast('已複製邀請連結');c()}catch(e){toast('無法分享，請改用複製')}};
+    sh.querySelector('#ivCopy').onclick=async()=>{try{await navigator.clipboard.writeText(link);toast('已複製邀請連結');c()}catch(e){sheet(`<h3>複製這個連結</h3><textarea class="inp" readonly>${esc(link)}</textarea>`)}}});break}
+  case 'analyze':if(!S.settings.key){sheet(`<h3>還沒設定掃描功能</h3><p class="muted">請用邀請你的人傳來的連結重新打開一次，就會自動設定好；或到「設定」貼上你自己的 Gemini 免費金鑰。</p><div style="display:flex;gap:10px"><button class="btn ghost" style="flex:1" id="mnl2">手動記一筆</button><button class="btn pri" style="flex:1" id="toSet">去設定</button></div>`,(s,c)=>{s.querySelector('#toSet').onclick=()=>{c();go('settings')};s.querySelector('#mnl2').onclick=()=>{c();openReceipt(newDraft(true),true)}});break}
    analyze();break;
   case 'reanalyze':analyze();break;
   case 'reanalyzeCareful':analyze({careful:true});break;
@@ -1121,7 +1129,7 @@ document.addEventListener('change',e=>{
  if(el.id==='wName'){ui.w.name=el.value;return}
  if(el.id==='wS'||el.id==='wE'){ui.w[el.id==='wS'?'start':'end']=el.value;const fix=ui.w.start&&ui.w.end&&ui.w.end<ui.w.start;if(fix)ui.w.end=ui.w.start;render();if(fix)endErr($('#wE'));return}
  if(el.id==='tStart'||el.id==='tEnd'){if(el.value){t[el.id==='tStart'?'start':'end']=el.value;const fix=t.end<t.start;if(fix)t.end=t.start;save();render();if(fix)endErr($('#tEnd'))}return}
- if(el.id==='gKey'){S.settings.key=el.value.trim();save();toast('金鑰已存在這支手機');return}
+ if(el.id==='gKey'){S.settings.key=el.value.trim();delete S.settings.keyInvite;save();toast('金鑰已存在這支手機');return}
  if(el.id==='gFast'){S.settings.fastModel=el.value;save();return}
  if(el.id==='gCareful'){S.settings.carefulModel=el.value;save();return}
  if(r&&d.f){if(r._err)delete r._err[d.f==='amount'?'amount':d.f];if(d.f==='printed'){const v=el.value.replace(/\D/g,'');r.printed=v?parseInt(v):null}else if(d.f==='amount'){r.items[0].price=parseInt(el.value.replace(/\D/g,''))||0;syncManual()}else{r[d.f]=el.value;if(d.f==='store'&&r.simple&&r.items[0])r.items[0].zh=el.value.trim()}render();return}
@@ -1257,6 +1265,7 @@ async function fetchRate(){try{const today=new Date().toISOString().slice(0,10);
 fetchRate();
 try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist().then(ok=>{S.settings.persisted=ok;save()})}catch(e){}
 render();
+if(INVITED)setTimeout(()=>toast('掃描功能已設定好，可以開始使用'),300);
 if(!S.settings.v1Ready&&S.trips.length)setTimeout(()=>wipeSheet(true),400);
 
 }
