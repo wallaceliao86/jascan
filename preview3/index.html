@@ -1270,5 +1270,14 @@ if(!S.settings.v1Ready&&S.trips.length)setTimeout(()=>wipeSheet(true),400);
 
 }
 </script>
+<!-- Microsoft Clarity（使用記錄）。放在 App 程式之後載入：邀請連結的網址這時已經清掉，金鑰不會被記錄。遮蔽設定在 Clarity 後台設為 Strict。 -->
+<script>
+(function(c,l,a,r,i,t,y){
+ c[a]=c[a]||function(){(c[a].q=c[a].q||[]).push(arguments)};
+ t=l.createElement(r);t.async=1;t.src="https://www.clarity.ms/tag/"+i;
+ y=l.getElementsByTagName(r)[0];y.parentNode.insertBefore(t,y);
+})(window,document,"clarity","script","100iaxe4m6b");
+try{clarity("set","version","3.0-preview");const st=JSON.parse(localStorage.getItem('jascan.preview3.v1')||'{}').settings||{};clarity("set","invited",st.keyInvite?"yes":"no")}catch(e){}
+</script>
 </body>
 </html>
