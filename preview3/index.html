@@ -320,6 +320,23 @@ html,body{background-color:var(--bg);background-image:radial-gradient(var(--dot)
 .hb.dim .hi{background:var(--card2);color:var(--mute)}.hb.dim b{color:var(--mute)}
 .hbadge{position:absolute;top:-8px;right:-4px;background:var(--warn);color:#fff;font-size:11px;font-weight:700;border-radius:999px;padding:2px 7px;white-space:nowrap}
 .av.ph{position:relative;overflow:hidden}.av.ph img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;border-radius:50%}
+.yl{background:var(--card);border-radius:var(--r);box-shadow:0 2px 8px rgba(80,55,30,.10);overflow:hidden;margin-bottom:14px}
+.yr{position:relative;display:flex;align-items:center;gap:12px;width:100%;box-sizing:border-box;padding:12px 14px;min-height:52px;background:none;border:0;text-align:left;font:inherit;font-size:15px;color:var(--ink);cursor:pointer}
+.yr+.yr::before{content:"";position:absolute;left:14px;right:0;top:0;border-top:1px dashed var(--line)}
+.yr .m{flex:1;min-width:0}
+.yr small{display:block;color:var(--mute);font-size:12px;line-height:17px;margin-top:1px}
+.yr .yv{color:var(--mute);font-size:13px;white-space:nowrap}
+.yr .chv{color:#A8957E;flex:none}
+.yr.dng{justify-content:center;color:var(--pri);font-weight:700}
+.yr.acc{padding:16px 14px;gap:14px}.yr.acc .aav{width:52px;height:52px}
+.yr .sy{color:var(--ok);font-weight:700;margin-top:3px}.yr .sy.error,.yr .sy.relogin,.yr .sy.verify{color:var(--warn)}.yr .sy.off{color:var(--mute);font-weight:400}
+.ycl{display:flex;align-items:center;gap:4px;padding:0 14px 14px;background:none;border:0;color:var(--brand);font:inherit;font-size:14px;font-weight:700;cursor:pointer}
+.ycl svg{width:16px;height:16px}.ycl svg:last-child{width:14px;height:14px}
+.tag.me{background:var(--sel);color:#fff;margin:0 0 0 6px;vertical-align:1px}
+.cap{font-size:12px;line-height:17px;color:var(--mute);margin:-6px 4px 14px}
+.yr .sw{width:46px;height:28px}.yr .sw i::after{width:22px;height:22px;top:3px;left:3px}.yr .sw input:checked+i::after{transform:translateX(18px)}
+.sw input:checked+i{background:var(--sel)}
+.sw input:disabled+i{opacity:.55}
 </style>
 </head>
 <body>
@@ -488,12 +505,12 @@ const pairAmt=(c,from,to,fallback)=>{const x=c.xf.find(y=>y.from===from&&y.to===
 
 /* ---------- views ---------- */
 function go(v){ui.view=v;render();window.scrollTo(0,0)}
-function render(){ui.stale=false;
+function render(){ui.stale=false;try{syncMeName()}catch(e){}
  if(!S.trips.length)ui.view='welcome';else if(ui.view==='welcome')ui.view='home';
  document.body.classList.toggle('focus',['scan','receipt','welcome'].includes(ui.view));
  $('#nav-home').classList.toggle('on',['home','settle','stats','tax'].includes(ui.view));
- $('#nav-settings').classList.toggle('on',ui.view==='settings');
- app.innerHTML=({home,scan,receipt,tax,settle,stats,settings,welcome}[ui.view]||home)();
+ $('#nav-settings').classList.toggle('on',['settings','account','tripset','adv'].includes(ui.view));
+ app.innerHTML=({home,scan,receipt,tax,settle,stats,settings,account,tripset,adv,welcome}[ui.view]||home)();
 }
 function welcome(){
  const w=ui.w||(ui.w={name:'',start:'',end:'',members:['我']});
@@ -656,43 +673,72 @@ function tax(){
   <li>完成後，依照每家店提供的方式領取退稅金（金額以店家或退稅公司為準，可能扣手續費）。</li>
   <li>領到後回來這頁，點開那張收據，在「實際領到」填上金額（或按「照預估金額」）。</li></ol></section>`;
 }
+const CHV='<svg class="chv" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>',SCH='<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>';
+const shortName=n=>{n=(n||'').trim();if(!n)return '';const w=n.split(/\s+/)[0];return w.slice(0,8)};
+function syncMeName(){const a=acct();if(!a||!a.name)return;let ch=false;S.trips.forEach(t=>{if(t.meNamed||!t.members.length)return;const m=t.members.find(x=>x.id===meId(t));if(m&&m.name==='我'){const n=shortName(a.name);if(n){m.name=n;ch=true}}t.meNamed=true;ch=true});if(ch)save()}
+function rateDesc(t){return t.rate.manual?`整趟匯率 ${(+t.rate.manual).toFixed(4)}`:'匯率依收據當天'}
 function settings(){
- const t=trip(),r=t.rate;if(!cloud.A&&navigator.onLine)fbLoad().catch(()=>{});
+ const t=trip(),a=acct();if(!cloud.A&&navigator.onLine)fbLoad().catch(()=>{});
  return `<div class="hdr"><span class="icb"></span><h1>設定</h1><span class="icb"></span></div>
- ${acctCard()}
- <section class="card"><h2>${ht('map','這趟旅程')}</h2>
-  <label class="field"><span>旅程名稱</span><input class="inp" id="tName" value="${esc(t.name)}"></label>
-  <div class="row2"><div class="field"><span>開始</span>${dateField('id="tStart"',t.start,false)}</div><div class="field"><span>結束</span>${dateField(`id="tEnd" min="${t.start}"`,t.end,yrOf(t.end)!==yrOf(t.start))}</div></div>
-  <div class="small muted" style="margin-bottom:4px">成員</div>
-  ${t.members.map(m=>`<div class="setrow">${av(m)}<span class="f">${esc(m.name)}${m.id===meId(t)?' <span class="tag">你</span>':''}</span><button class="btn sm ghost" data-renmem="${m.id}">改名</button><button class="btn sm ghost" data-rmmem="${m.id}">移除</button></div>`).join('')}
-  <div style="display:flex;gap:8px;margin-top:8px"><input class="inp" id="newMem" placeholder="新成員名字"><button class="btn soft" data-act="addMem">加入</button></div>
-  <button class="btn ghost dngt block" data-act="delTrip" style="margin-top:14px">刪除這趟旅程</button>
- </section>
- <section class="card"><h2>${ht('rate','匯率')}</h2>
-  <p class="small muted" style="margin:0 0 6px">每張收據會記下存檔當天的匯率，之後台幣金額就不會再變動。</p><div class="setrow"><span class="f">今天的匯率<small>每天更新・上次 ${r.updated?fmtShort(r.updated):'—'}</small></span><b>1 円 ≈ NT$${(r.auto||0).toFixed(4)}</b></div>
-  <div class="toggle"><span>整趟套用同一個匯率<small class="muted" style="display:block;font-size:12px">例如照信用卡帳單的實際匯率，會取代每張收據自己的匯率</small></span><label class="sw"><input type="checkbox" data-act="manualRate" ${r.manual?'checked':''}><i></i></label></div>
-  ${r.manual?`<label class="field"><span>1 日圓 = 多少新台幣</span><input class="inp" id="mRate" inputmode="decimal" value="${r.manual}"></label>`:''}
- </section>
- <section class="card"><h2>${ht('spark','AI 辨識')}</h2>
-  ${S.settings.keyInvite&&S.settings.key?`<div class="note ok" style="margin-bottom:12px">${I.info}<div><b>掃描功能已設定好</b><br><span class="small">透過邀請連結設定，不需要再輸入金鑰。</span><br><button class="linkb small" data-act="ownKey" style="margin-top:4px">改用自己的金鑰</button></div></div>`
-  :`<label class="field"><span>Gemini 金鑰（只存在這支手機）</span><input class="inp" id="gKey" type="password" autocomplete="off" placeholder="AIza…" value="${esc(S.settings.key)}"></label>
-  ${S.settings.key?'<button class="btn ghost block" data-act="invite" style="margin-bottom:8px">產生邀請連結（讓朋友不用輸入金鑰）</button>':''}`}
-  <div class="row2"><label class="field"><span>快速模式用</span><select class="inp" id="gFast">${liteModels().map(v=>`<option value="${v}" ${liteModels()[0]===v?'selected':''}>${modelLabel(v)}</option>`).join('')}</select></label>
-  <label class="field"><span>仔細模式用</span><select class="inp" id="gCareful">${flashModels().map(v=>`<option value="${v}" ${flashModels()[0]===v?'selected':''}>${modelLabel(v)}</option>`).join('')}</select></label></div>
-  <div class="field"><span class="small muted" style="display:block;margin-bottom:4px">讀取模式</span><div class="seg" role="group" style="display:flex">${[['fast','快速（建議）'],['careful','仔細（較慢較準）']].map(([v,l])=>`<button style="flex:1" data-mode="${v}" class="${(S.settings.mode||'fast')===v?'on':''}">${l}</button>`).join('')}</div></div>
-  <p class="small muted" style="margin:-4px 0 12px">主要模型 8 秒內沒回應時，會同時請另一個模型一起讀，誰先讀完用誰；每次最多 45 秒。今天已掃描 ${usedToday()} 次。</p>
-  <button class="btn ghost block" data-act="testKey">測試連線（並更新可用模型）</button>
-  <button class="btn ghost block" data-act="diagnose" style="margin-top:8px">連線診斷（測速度）</button>
- </section>
- <section class="card"><h2>${ht('box','資料')}</h2>
-  <div class="setrow"><span class="f">旅程<small>目前：${esc(t.name)}・共 ${S.trips.length} 個</small></span><button class="btn sm ghost" id="tripSw2">切換／新增</button></div>
-  <div class="setrow"><span class="f">備份<small>${S.settings.lastBackup?'上次備份：'+fmtDay(S.settings.lastBackup,true):'還沒有備份過'}・存成檔案或貼到備忘錄</small></span><button class="btn sm ghost" data-act="export">備份</button></div>
-  <div class="setrow"><span class="f">還原<small>貼上之前複製的備份</small></span><button class="btn sm ghost" data-act="import">貼上還原</button></div>
-  <div class="setrow"><span class="f">清除所有資料<small>刪除所有旅程和收據，金鑰和設定會保留</small></span><button class="btn sm danger" data-act="wipe">清除</button></div>
- </section>
- ${PREVIEW?`<section class="card"><h2>${ht('box','試用版')}</h2><p class="small muted" style="margin-top:0">這是試用版，資料和正式版分開存放，在這裡怎麼改都不會影響正式版的帳。</p><button class="btn ghost block" data-act="copyProd">把正式版的資料複製過來測試</button></section>`:''}
- <p class="demo">一起記帳 3.0.0 試用版（淺色）</p>`;
+ ${a?`<div class="yl"><button class="yr acc" data-go="account">${acctAvatar(a,52)}<span class="m"><b style="font-size:17px">${esc(a.name||a.email)}</b><small>${a.name?esc(a.email)+'・':''}${a.provider==='google.com'?'Google 帳號':'Email 帳號'}</small><small class="sy ${cloud.status}">${esc(syncLine())}</small></span>${CHV}</button></div>`
+ :`<div class="yl" style="padding:16px"><div style="display:flex;gap:14px;align-items:center"><span class="tile" style="width:52px;height:52px;border-radius:50%">${I.cloud||HI.people}</span><div><div class="hand" style="font-size:17px;font-weight:700;line-height:24px">登入，旅程就不怕手機不見</div><div class="small muted">換手機或手機遺失時，帳都還在。不登入也可以照常使用。</div></div></div><button class="btn pri block" data-act="login" style="margin-top:14px">登入或註冊</button></div>`}
+ <div class="yl"><button class="yr" data-go="tripset"><span class="m"><b>${esc(t.name)}</b><small>${fmtShort(t.start)} – ${fmtShort(t.end,yrOf(t.end)!==yrOf(t.start))}・${t.members.length} 人・${rateDesc(t)}</small></span>${CHV}</button>
+  <button class="ycl" id="tripSw2">${HI.swap}切換或新增旅程${SCH}</button></div>
+ ${S.settings.key?'':`<div class="yl"><button class="yr" data-go="adv"><span class="m">掃描功能<small>還沒設定，點這裡設定 Gemini 金鑰</small></span><span class="tag warn">需要設定</span>${CHV}</button></div>`}
+ <div class="yl"><label class="yr"><span class="m">收據仔細讀取模式<small>比較慢，但長收據、字小的收據比較準</small></span><span class="sw"><input type="checkbox" data-act="carefulMode" ${(S.settings.mode||'fast')==='careful'?'checked':''} aria-label="收據仔細讀取模式"><i></i></span></label></div>
+ <div class="yl"><button class="yr" data-act="export"><span class="m">備份到檔案<small>上次備份：${S.settings.lastBackup?fmtDay(S.settings.lastBackup,true):'還沒備份過'}</small></span>${CHV}</button>
+  <button class="yr" data-act="import"><span class="m">從備份還原<small>貼上之前複製的備份</small></span>${CHV}</button></div>
+ <div class="yl"><button class="yr" data-act="privacy"><span class="m">隱私權說明</span>${CHV}</button>
+  <button class="yr" id="verTap"><span class="m">版本</span><span class="yv">3.0.0${PREVIEW?' 試用版':''}</span></button></div>
+ <div class="yl" style="margin-top:24px"><button class="yr dng" data-act="wipe">清除這支手機的所有資料</button></div>`;
 }
+function account(){
+ return `<div class="hdr"><button class="icb" data-go="settings" aria-label="返回">${I.back}</button><h1>帳號</h1><span class="icb"></span></div>${acctCard()}`}
+function tripset(){
+ const t=trip(),r=t.rate;
+ return `<div class="hdr"><button class="icb" data-go="settings" aria-label="返回">${I.back}</button><h1>旅程設定</h1><span class="icb"></span></div>
+ <div class="yl" style="padding:16px"><label class="field"><span>旅程名稱</span><input class="inp" id="tName" value="${esc(t.name)}"></label>
+  <div class="row2" style="margin-bottom:0"><div class="field" style="margin-bottom:0"><span>開始</span>${dateField('id="tStart"',t.start,false)}</div><div class="field" style="margin-bottom:0"><span>結束</span>${dateField(`id="tEnd" min="${t.start}"`,t.end,yrOf(t.end)!==yrOf(t.start))}</div></div></div>
+ <div class="yl">${t.members.map(m=>`<button class="yr" data-memedit="${m.id}">${av(m,36)}<span class="m">${esc(m.name)}${m.id===meId(t)?'<span class="tag me">本人</span>':''}</span>${CHV}</button>`).join('')}
+  <button class="ycl" data-act="addMemSheet">${I.plus}新增成員${SCH}</button></div>
+ <p class="cap">點成員可以改名、設成本人或移除。</p>
+ <div class="yl"><label class="yr"><span class="m">依每張收據當天匯率<small>今天 1 円 ≈ NT$${(r.auto||0).toFixed(4)}・每天更新</small></span><span class="sw"><input type="checkbox" data-act="dailyRate" ${r.manual?'':'checked'} aria-label="依每張收據當天匯率"><i></i></span></label>
+  ${r.manual?`<div class="yr"><span class="m">整趟用同一個匯率<small>1 日圓 = 多少新台幣</small></span><input class="inp" id="mRate" inputmode="decimal" value="${r.manual}" style="width:104px;text-align:right"></div>`
+  :`<button class="yr" data-act="manualOn"><span class="m">整趟用同一個匯率<small>例如照信用卡帳單的實際匯率</small></span><span class="yv">未設定</span>${CHV}</button>`}</div>
+ <div class="yl" style="margin-top:24px"><button class="yr dng" data-act="delTrip">刪除這趟旅程</button></div>`}
+function adv(){
+ return `<div class="hdr"><button class="icb" data-go="settings" aria-label="返回">${I.back}</button><h1>進階</h1><span class="icb"></span></div>
+ <div class="note warn" style="margin-bottom:14px">${I.info}<div>給開發者用的設定。在「設定 → 版本」連點 5 下會出現。</div></div>
+ <div class="yl" style="padding:16px">
+ ${S.settings.keyInvite&&S.settings.key?`<div class="note ok" style="margin:0">${I.info}<div><b>掃描功能已設定好</b><br><span class="small">透過邀請連結設定，不需要再輸入金鑰。</span><br><button class="linkb small" data-act="ownKey" style="margin-top:4px">改用自己的金鑰</button></div></div>`
+  :`<label class="field"><span>Gemini 金鑰（只存在這支手機）</span><input class="inp" id="gKey" type="password" autocomplete="off" placeholder="AIza…" value="${esc(S.settings.key)}"></label>
+  ${S.settings.key?'<button class="btn ghost block" data-act="invite">產生邀請連結（讓朋友不用輸入金鑰）</button>':''}`}
+ </div>
+ <p class="cap">做完「免金鑰掃描」後，這一區會拿掉。</p>
+ <div class="yl" style="padding:16px"><div class="row2"><label class="field"><span>快速模式用</span><select class="inp" id="gFast">${liteModels().map(v=>`<option value="${v}" ${liteModels()[0]===v?'selected':''}>${modelLabel(v)}</option>`).join('')}</select></label>
+  <label class="field"><span>仔細模式用</span><select class="inp" id="gCareful">${flashModels().map(v=>`<option value="${v}" ${flashModels()[0]===v?'selected':''}>${modelLabel(v)}</option>`).join('')}</select></label></div>
+  <p class="small muted" style="margin:-4px 0 0">主要模型 8 秒內沒回應時，會同時請另一個模型一起讀，誰先讀完用誰；每次最多 45 秒。</p></div>
+ <div class="yl"><button class="yr" data-act="testKey"><span class="m">測試連線<small>順便更新可用的模型</small></span>${CHV}</button>
+  <button class="yr" data-act="diagnose"><span class="m">連線診斷<small>測每個模型的速度</small></span>${CHV}</button></div>
+ <div class="yl">${PREVIEW?`<button class="yr" data-act="copyProd"><span class="m">把正式版的資料複製過來測試<small>試用版的資料和正式版分開存放</small></span>${CHV}</button>`:''}
+  <div class="yr"><span class="m">今天已掃描</span><span class="yv">${usedToday()} 次</span></div></div>`}
+function privacySheet(){
+ sheet(`<h3>隱私權說明</h3>
+ <p><b>你的帳存在哪裡</b><br><span class="small">旅程和收據存在這支手機裡。登入後，也會存到你自己的雲端帳號，只有你登入時讀得到。</span></p>
+ <p><b>掃描收據時</b><br><span class="small">收據照片會傳給 Google 的 Gemini 辨識文字，依 Google 的服務條款處理。App 本身不會把照片存到別的地方。</span></p>
+ <p><b>使用記錄（試用版）</b><br><span class="small">為了改善設計，試用版會用 Microsoft Clarity 記錄操作過程，例如點了哪裡、怎麼滑動。畫面上的文字和數字都會被遮住，不會記錄金鑰。</span></p>
+ <button class="btn pri block" data-x>知道了</button>`)}
+function addMemSheet(){const t=trip();
+ sheet(`<h3>新增成員</h3><label class="field"><span>名字</span><input class="inp" id="amN" placeholder="例如：小美"></label><button class="btn pri block" id="amOk">加入</button>`,(s,c)=>{const inp=s.querySelector('#amN');setTimeout(()=>inp.focus(),300);
+  const go2=()=>{const n=inp.value.trim();if(!n){inp.focus();return}t.members.push({id:uid(),name:n,color:COLORS[t.members.length%COLORS.length]});save();c();render();toast('已加入 '+n)};
+  s.querySelector('#amOk').onclick=go2;inp.addEventListener('keydown',e=>{if(e.key==='Enter')go2()})})}
+function memEditSheet(id){const t=trip(),m=mem(id),isMe=m.id===meId(t);
+ sheet(`<div style="display:flex;align-items:center;gap:12px;margin-bottom:14px">${av(m,48)}<h3 style="margin:0">${esc(m.name)}</h3></div>
+ <label class="field"><span>名字</span><input class="inp" id="mmN" value="${esc(m.name)}"></label>
+ <div class="yl" style="box-shadow:none;border:1.5px solid var(--line)"><label class="yr"><span class="m">這位是本人<small>${isMe?'要換人的話，到另一位成員打開這個開關':'設成本人之後，用 Google 登入時會顯示你的頭貼'}</small></span><span class="sw"><input type="checkbox" id="mmMe" ${isMe?'checked disabled':''} aria-label="這位是本人"><i></i></span></label></div>
+ <button class="btn pri block" id="mmOk" style="margin-top:14px">完成</button>
+ ${t.members.length>1?`<button class="btn ghost block dngt" data-x data-rmmem="${m.id}" style="margin-top:8px;border:0">移除這位成員</button>`:''}`,(s,c)=>{
+  s.querySelector('#mmOk').onclick=()=>{const v=s.querySelector('#mmN').value.trim();if(v)m.name=v;if(s.querySelector('#mmMe').checked)t.meId=m.id;save();c();render()}})}
 
 /* ---------- sheets, toast ---------- */
 function sheet(html,bind){
@@ -723,7 +769,7 @@ function tripSheet(){
   s.querySelector('#ntOpen').onclick=()=>{c();setTimeout(newTripSheet,250)}})}
 function newTripSheet(){
  sheet(`<h3>新增旅程</h3><label class="field"><span class="req">名稱</span><input class="inp" id="ntN" placeholder="例如：2027 北海道"></label>
- <label class="field"><span class="req">成員（用逗號或空白分開，第一位是你）</span><input class="inp" id="ntM" value="我"></label>
+ <label class="field"><span class="req">成員（用逗號或空白分開，第一位是本人）</span><input class="inp" id="ntM" value="${esc((acct()&&shortName(acct().name))||'我')}"></label>
  <div class="row2"><div class="field"><span class="req">開始</span>${dateField('id="ntS"','',false)}</div><div class="field"><span>結束</span>${dateField('id="ntE"','',false)}</div></div>
  <button class="btn pri block" id="ntGo">建立</button>`,(s,c)=>{
   {const a=s.querySelector('#ntS'),b=s.querySelector('#ntE');const chk=()=>{b.min=a.value;if(a.value&&b.value&&b.value<a.value){b.value=a.value;const sp=b.parentElement.querySelector('.dtxt');if(sp)sp.textContent=fmtDay(b.value,false);endErr(b)}};a.addEventListener('change',chk);b.addEventListener('change',chk)}
@@ -1081,6 +1127,8 @@ document.addEventListener('click',e=>{
  if(d.refest){const x=t.receipts.find(y=>y.id===d.refest);x.refGot='est';if(x.taxFree==='maybe')x.taxFree='yes';save();render();toast('已記為領到預估金額');return}
  if(d.refclr){t.receipts.find(y=>y.id===d.refclr).refGot=null;save();render();return}
  if(d.renmem){const m=mem(d.renmem);sheet(`<h3>改名</h3><input class="inp" id="rnV" value="${esc(m.name)}"><button class="btn pri block" id="rnOk" style="margin-top:12px">完成</button>${m.id!==meId(t)?'<button class="btn ghost block" id="rnMe" style="margin-top:8px">這位是我</button><p class="small muted" style="margin:6px 0 0">標成「我」的成員，用 Google 登入時會顯示你的 Google 頭貼。</p>':''}`,(s,c)=>{const me=s.querySelector('#rnMe');if(me)me.onclick=()=>{t.meId=m.id;save();c();render();toast(`已把 ${m.name} 設成你`)};s.querySelector('#rnOk').onclick=()=>{const v=s.querySelector('#rnV').value.trim();if(v){m.name=v;save()}c();render()}});return}
+ if(d.memedit){memEditSheet(d.memedit);return}
+ if(b.id==='verTap'){clearTimeout(ui.vtT);ui.vt=(ui.vt||0)+1;ui.vtT=setTimeout(()=>ui.vt=0,1500);if(ui.vt>=5){ui.vt=0;go('adv')}return}
  if(d.rmmem){const used=t.receipts.some(x=>x.payers.some(p=>p.m===d.rmmem)||x.items.some(i=>i.who.includes(d.rmmem)));
   if(used){sheet(`<h3>還不能移除 ${esc(mem(d.rmmem).name)}</h3><p class="muted">他還有付過的收據或負責的品項。請先到那些收據把品項改給別人、付款人換人，再回來移除。</p><button class="btn pri block" data-x>知道了</button>`);return}
   if(t.members.length<=1){toast('至少要有一位成員');return}
@@ -1140,6 +1188,9 @@ document.addEventListener('click',e=>{
   case 'delTrip':ask(`刪除「${esc(t.name)}」和它的 ${t.receipts.length} 張收據？${t.cloud?'雲端上的這趟旅程也會一起刪除，':''}刪除後無法復原。`,'刪除',()=>{if(t.cloud)cloudDel(t.id);S.trips=S.trips.filter(x=>x.id!==t.id);
    S.cur=S.trips[0]?S.trips[0].id:null;save();go('home');toast('已刪除')},true);break;
   case 'wipe':wipeSheet(false);break;
+  case 'privacy':privacySheet();break;
+  case 'addMemSheet':addMemSheet();break;
+  case 'manualOn':t.rate.manual=+(t.rate.auto||0.2).toFixed(4);save();render();setTimeout(()=>{const x=$('#mRate');if(x){x.focus();x.select()}},50);break;
   case 'copyProd':{let p=null;try{p=JSON.parse(localStorage.getItem('jascan.v1'))}catch(e){}if(!p||!p.trips||!p.trips.length){toast('在這支手機的這個瀏覽器裡找不到正式版的資料');break}
    ask(`把正式版的 ${p.trips.length} 趟旅程複製到試用版？試用版目前的資料會被取代，正式版不受影響。`,'複製',()=>{const k=S.settings.key;S=p;migrate();if(!S.settings.key)S.settings.key=k;S.settings.v1Ready=true;save();go('home');toast('已複製正式版資料')});break}
  }
@@ -1151,6 +1202,8 @@ document.addEventListener('change',e=>{
  if(d.act==='multi'){if(el.checked){r._multi=true;if(r.payers.length===1)r.payers[0].amt=r.total}else{r._multi=false;r.payers=[{m:mainPayer(r)||t.members[0].id,amt:r.total}]}render();return}
  if(d.refgot){const x=t.receipts.find(y=>y.id===d.refgot),v=el.value.replace(/[^\d]/g,'');x.refGot=v===''?null:+v;if(v!==''&&x.taxFree==='maybe')x.taxFree='yes';save();render();if(v!=='')toast(+v?'已記下實際領到的退稅':'已記為沒退成');return}
  if(d.carry){const [id,k]=d.carry.split(':');const x=t.receipts.find(y=>y.id===id);x.items[+k].carry=el.checked;save();const cc=document.querySelector(`[data-cc="${id}"]`);if(cc)cc.textContent=x.items.filter(i=>i.carry).length;return}
+ if(d.act==='carefulMode'){S.settings.mode=el.checked?'careful':'fast';save();toast(el.checked?'已開啟收據仔細讀取模式':'已改回快速讀取');return}
+ if(d.act==='dailyRate'){t.rate.manual=el.checked?null:+(t.rate.auto||0.2).toFixed(4);save();render();return}
  if(d.act==='manualRate'){t.rate.manual=el.checked?+(t.rate.auto||0.2).toFixed(4):null;save();render();return}
  if(el.id==='mRate'){const v=parseFloat(el.value);if(v>0&&v<1){t.rate.manual=v;save();toast('匯率已更新')}else toast('請輸入像 0.2050 這樣的數字');return}
  if(el.id==='tName'){t.name=el.value.trim()||t.name;save();return}
