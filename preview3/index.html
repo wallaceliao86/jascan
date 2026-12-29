@@ -355,7 +355,7 @@ const KEY='jascan.preview3.v1';const PREVIEW=true;
 /* 2.0 account & cloud. The Firebase settings below are a public project identifier, not a password:
    who may read or write is decided by the Firestore security rules (each account only sees its own trips). */
 const FB_CFG={apiKey:"AIzaSyAmhQEMA68CSmZQdcWmQbj0QzAjDHUD7WM",authDomain:"jascan-ae3c8.firebaseapp.com",projectId:"jascan-ae3c8",storageBucket:"jascan-ae3c8.firebasestorage.app",messagingSenderId:"805435094308",appId:"1:805435094308:web:28a92950dad00c2fe76fb1"};
-const FB_V='13.5.1',FB_URL=m=>`https://www.gstatic.com/firebasejs/${FB_V}/firebase-${m}.js`,COL=PREVIEW?'preview_users':'users';
+const FB_V='13.5.1',FB_URL=m=>`https://www.gstatic.com/firebasejs/${FB_V}/firebase-${m}.js`,COL=PREVIEW?'preview_users':'users',SCOL=PREVIEW?'preview_shared':'shared';
 const cloud={A:null,F:null,auth:null,db:null,user:null,status:'off',loading:null,unsub:null,timer:null,first:false};
 const COLORS=['#0A5FC2','#E5484D','#18A058','#E08A00','#8E4EC6','#0E9F9E','#C2410C','#475569'];
 const $=s=>document.querySelector(s);
@@ -381,7 +381,7 @@ const I={google:'<svg width="18" height="18" viewBox="0 0 48 48" aria-hidden="tr
 const HI={chart:'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>',wallet:'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7a2 2 0 0 1 2-2h11v4"/><path d="M4 7v11a2 2 0 0 0 2 2h14V9H6a2 2 0 0 1-2-2"/><circle cx="16" cy="14.5" r="1.2"/></svg>',list:'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r="1"/><circle cx="4.5" cy="12" r="1"/><circle cx="4.5" cy="18" r="1"/></svg>',calc:'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M8 7h8M8.5 12h.01M12 12h.01M15.5 12h.01M8.5 16h.01M12 16h.01M15.5 16h.01"/></svg>',swap:'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h14l-3-3M20 16H6l3 3"/></svg>',people:'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3"/><path d="M3 19c0-3 2.7-5 6-5s6 2 6 5"/><circle cx="17" cy="9" r="2.3"/><path d="M16 14.2c2.8.3 5 2 5 4.8"/></svg>',rate:'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 4v16M4 7h6M4 11h6M17 4l-3 6h6l-3 6M14 20h6"/></svg>',spark:'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"/><path d="M19 16l.7 2 2 .7-2 .7-.7 2-.7-2-2-.7 2-.7z"/></svg>',box:'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7l8-4 8 4v10l-8 4-8-4z"/><path d="M4 7l8 4 8-4M12 11v10"/></svg>',map:'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2z"/><path d="M9 4v14M15 6v14"/></svg>'};
 const ht=(ic,t)=>`<span class="ht"><i>${HI[ic]||I[ic]}</i>${t}</span>`;
 function load(){try{const s=localStorage.getItem(KEY);return s?JSON.parse(s):null}catch(e){return null}}
-function save(){cloudMark();try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
+function save(){cloudMark();try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}if(S&&S.trips&&S.trips.some(t=>t.shared)&&typeof pushSharedSoon==='function')pushSharedSoon()}
 // a trip as it is stored in the cloud: everything except this phone's own bookkeeping (keys starting with _ and the cloud flag)
 function tripJson(t){const o={};for(const k in t)if(k[0]!=='_'&&k!=='cloud')o[k]=t[k];return JSON.stringify(o)}
 function hashStr(x){let h=5381;for(let i=0;i<x.length;i++)h=(h*33^x.charCodeAt(i))>>>0;return h.toString(36)+':'+x.length}
@@ -404,6 +404,7 @@ const CAT_RX=[['drug',/藥|薬|ドラッグ|マツモトキヨシ|マツキヨ|�
  ['shop',/ユニクロ|uniqlo|ドン・キホーテ|ドンキ|唐吉訶德|ビックカメラ|ヨドバシ|無印|\bGU\b|百貨|イオン|aeon|購物|ニトリ|ABC-MART|大丸|三越|パルコ|parco|ロフト|東急ハンズ|ハンズ/i]];
 function guessCat(r){const txt=[r.store,r.storeJa,...(r.items||[]).slice(0,6).flatMap(i=>[i.zh,i.ja])].join(' ');const m=CAT_RX.find(([,rx])=>rx.test(txt));return m?m[0]:'other'}
 const migrate=()=>{S.settings=Object.assign({key:'',cur:'JPY',mode:'fast'},S.settings||{});{const st=S.settings;if(st.model){if(/lite/.test(st.model))st.fastModel=st.fastModel||st.model;else st.carefulModel=st.carefulModel||st.model;delete st.model}if(st.models&&!st.models.some(m=>/lite/.test(m)))st.models=[...st.models.slice(0,4)]}S.trips.forEach(t=>t.receipts.forEach(r=>{if(r.printed===undefined)r.printed=r.manual?null:r.total;negToAdj(r);r.adjust.forEach(a=>{if(a.item!==undefined){a.items=a.item?[a.item]:null;delete a.item}});if(!r.rate&&(t.rate.auto||S.settings.rateAuto))r.rate=t.rate.auto||S.settings.rateAuto;if(r.claimed&&r.refGot==null)r.refGot='est';delete r.claimed;if(!r.cat)r.cat=guessCat(r);fixTotal(r)}))};migrate();
+{const m=/[#&]j=([A-Za-z0-9_-]{1,40})\.([a-z0-9]{12,40})/.exec(location.hash);if(m){S.settings.pendingJoin={tid:m[1],code:m[2]};try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}try{history.replaceState(null,'',location.pathname+location.search)}catch(e){}}}
 let INVITED=false;{const m=/[#&]k=([^&]+)/.exec(location.hash);if(m){let k='';try{k=decodeURIComponent(m[1]).trim()}catch(e){}if(/^AIza[\w-]{20,}$/.test(k)){S.settings.key=k;S.settings.keyInvite=true;try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}INVITED=true}try{history.replaceState(null,'',location.pathname+location.search)}catch(e){}}}
 const ui={tOpen:{},view:'home',cur:(S.settings&&S.settings.cur)||'JPY',draft:null,photos:[],back:'home',from:null};
 const trip=()=>S.trips.find(t=>t.id===S.cur)||S.trips[0];
@@ -419,9 +420,9 @@ const ntR=(r,n)=>twd(n*rateOf(r));
 const inCur=(cur,n)=>cur==='JPY'?yen(n):twd(n);
 const money=n=>inCur(ui.cur,n);
 const avl=m=>{const c=m.name.slice(0,1);const clash=(trip()?.members||[]).some(o=>o.id!==m.id&&o.name.slice(0,1)===c);return clash?m.name.slice(0,2):c};
-const meId=t=>{t=t||trip();if(!t||!t.members.length)return null;return t.meId&&t.members.some(m=>m.id===t.meId)?t.meId:t.members[0].id};
+const meId=t=>{t=t||trip();if(!t||!t.members.length)return null;if(t.shared){const a=S.settings.acct,m=a&&t.members.find(x=>x.uid===a.uid);if(m)return m.id;if(t._me&&t.members.some(x=>x.id===t._me))return t._me}return t.meId&&t.members.some(m=>m.id===t.meId)?t.meId:t.members[0].id};
 const myPhoto=()=>{const a=S.settings.acct;return a&&a.photo?a.photo:''};
-const av=(m,sz)=>{const l=avl(m),ph=m.id===meId()&&myPhoto();return `<span class="av${ph?' ph':''}" style="${sz?`;width:${sz}px;height:${sz}px`:''}${l.length>1?';font-size:10px;letter-spacing:-.5px':''}">${esc(l)}${ph?`<img src="${esc(ph)}" alt="" referrerpolicy="no-referrer" onerror="this.remove()">`:''}</span>`};
+const av=(m,sz)=>{const l=avl(m),ph=(m.id===meId()&&myPhoto())||m.photo||'';return `<span class="av${ph?' ph':''}" style="${sz?`;width:${sz}px;height:${sz}px`:''}${l.length>1?';font-size:10px;letter-spacing:-.5px':''}">${esc(l)}${ph?`<img src="${esc(ph)}" alt="" referrerpolicy="no-referrer" onerror="this.remove()">`:''}</span>`};
 const WD='日一二三四五六';
 const tripDays=t=>{if(!t.start)return '—';const a=new Date(t.start+'T00:00'),b=new Date((t.end||t.start)+'T00:00');return Math.max(1,Math.round((b-a)/864e5)+1)};
 const postmark=t=>{const d=t.start?t.start.replace(/-0?/g,'.'):'';const w=[24,36,48,60].map(y=>`<path d="M0 ${y} q6 -5 12 0 t12 0 t12 0 t12 0"/>`).join('');
@@ -518,7 +519,7 @@ function welcome(){
  <section class="card"><h2>${ht('map','建立旅程')}</h2>
   <label class="field"><span class="req">旅程名稱</span><input class="inp" id="wName" placeholder="例如：2026 日本" value="${esc(w.name)}"></label>
   <div class="row2"><div class="field"><span class="req">開始</span>${dateField('id="wS"',w.start,false)}</div><div class="field"><span>結束</span>${dateField(`id="wE" min="${w.start||''}"`,w.end,!!(w.end&&w.start&&yrOf(w.end)!==yrOf(w.start)))}</div></div>
-  <div class="small muted" style="margin-bottom:6px">一起旅行的人（第一位是你，之後也可以增減）</div>
+  <div class="small muted" style="margin-bottom:6px">一起旅行的人（第一位是本人，之後也可以增減）</div>
   <div class="chips" style="margin-bottom:10px">${w.members.map((n,i)=>`<span class="chip plain">${av({id:'w'+i,name:n,color:COLORS[i%COLORS.length]})}${esc(n)}${i?`<button class="delx" data-wrm="${i}" aria-label="移除 ${esc(n)}" style="margin-left:2px">${I.close}</button>`:''}</span>`).join('')}</div>
   <div style="display:flex;gap:8px"><input class="inp" id="wMem" placeholder="輸入朋友的名字"><button class="btn soft" data-act="wAdd">加入</button></div>
  </section>
@@ -569,7 +570,7 @@ function home(){
  return `
  <div class="top"><img src="${ICON}" alt=""><div class="t">
   <button id="tripSw" style="text-align:left"><h1><span>${esc(t.name)}</span>${I.down}</h1></button>
-  <small>${fmtShort(t.start)} – ${fmtShort(t.end,yrOf(t.end)!==yrOf(t.start))}・${t.members.length} 人</small></div>
+  <small>${fmtShort(t.start)} – ${fmtShort(t.end,yrOf(t.end)!==yrOf(t.start))}・${t.members.length} 人${t.shared?'・共同編輯':''}</small></div>
   <div class="seg" role="group" aria-label="顯示幣別"><button data-cur="JPY" class="${ui.cur==='JPY'?'on':''}">¥ 日圓</button><button data-cur="TWD" class="${ui.cur==='TWD'?'on':''}">NT$</button></div>${acct()?`<button class="acctb" data-go="settings" aria-label="帳號：${esc(syncLine())}">${acctAvatar()}<span class="dot ${cloud.status}"></span></button>`:''}</div>
  <div class="torn-wrap"><div class="torn"><div class="lbl">這趟旅程到現在，一共花了</div><div class="big">${money(c.total)}</div>
   <div class="sub">≈ ${fo(o.total)}・${t.rate.manual?`整趟匯率 1 円 ≈ NT$${(+t.rate.manual).toFixed(4)}`:`依每張收據當天匯率（平均 ${B.T.avg.toFixed(4)}）`}</div>
@@ -675,14 +676,14 @@ function tax(){
 }
 const CHV='<svg class="chv" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>',SCH='<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>';
 const shortName=n=>{n=(n||'').trim();if(!n)return '';const w=n.split(/\s+/)[0];return w.slice(0,8)};
-function syncMeName(){const a=acct();if(!a||!a.name)return;let ch=false;S.trips.forEach(t=>{if(t.meNamed||!t.members.length)return;const m=t.members.find(x=>x.id===meId(t));if(m&&m.name==='我'){const n=shortName(a.name);if(n){m.name=n;ch=true}}t.meNamed=true;ch=true});if(ch)save()}
+function syncMeName(){const a=acct();if(!a||!a.name)return;let ch=false;S.trips.forEach(t=>{if(t.meNamed||t.shared||!t.members.length)return;const m=t.members.find(x=>x.id===meId(t));if(m&&m.name==='我'){const n=shortName(a.name);if(n){m.name=n;ch=true}}t.meNamed=true;ch=true});if(ch)save()}
 function rateDesc(t){return t.rate.manual?`整趟匯率 ${(+t.rate.manual).toFixed(4)}`:'匯率依收據當天'}
 function settings(){
  const t=trip(),a=acct();if(!cloud.A&&navigator.onLine)fbLoad().catch(()=>{});
  return `<div class="hdr"><span class="icb"></span><h1>設定</h1><span class="icb"></span></div>
  ${a?`<div class="yl"><button class="yr acc" data-go="account">${acctAvatar(a,52)}<span class="m"><b style="font-size:17px">${esc(a.name||a.email)}</b><small>${a.name?esc(a.email)+'・':''}${a.provider==='google.com'?'Google 帳號':'Email 帳號'}</small><small class="sy ${cloud.status}">${esc(syncLine())}</small></span>${CHV}</button></div>`
  :`<div class="yl" style="padding:16px"><div style="display:flex;gap:14px;align-items:center"><span class="tile" style="width:52px;height:52px;border-radius:50%">${I.cloud||HI.people}</span><div><div class="hand" style="font-size:17px;font-weight:700;line-height:24px">登入，旅程就不怕手機不見</div><div class="small muted">換手機或手機遺失時，帳都還在。不登入也可以照常使用。</div></div></div><button class="btn pri block" data-act="login" style="margin-top:14px">登入或註冊</button></div>`}
- <div class="yl"><button class="yr" data-go="tripset"><span class="m"><b>${esc(t.name)}</b><small>${fmtShort(t.start)} – ${fmtShort(t.end,yrOf(t.end)!==yrOf(t.start))}・${t.members.length} 人・${rateDesc(t)}</small></span>${CHV}</button>
+ <div class="yl"><button class="yr" data-go="tripset"><span class="m"><b>${esc(t.name)}</b><small>${fmtShort(t.start)} – ${fmtShort(t.end,yrOf(t.end)!==yrOf(t.start))}・${t.members.length} 人・${t.shared?'共同編輯':rateDesc(t)}</small></span>${CHV}</button>
   <button class="ycl" id="tripSw2">${HI.swap}切換或新增旅程${SCH}</button></div>
  ${S.settings.key?'':`<div class="yl"><button class="yr" data-go="adv"><span class="m">掃描功能<small>還沒設定，點這裡設定 Gemini 金鑰</small></span><span class="tag warn">需要設定</span>${CHV}</button></div>`}
  <div class="yl"><label class="yr"><span class="m">收據仔細讀取模式<small>比較慢，但長收據、字小的收據比較準</small></span><span class="sw"><input type="checkbox" data-act="carefulMode" ${(S.settings.mode||'fast')==='careful'?'checked':''} aria-label="收據仔細讀取模式"><i></i></span></label></div>
@@ -702,10 +703,11 @@ function tripset(){
  <div class="yl">${t.members.map(m=>`<button class="yr" data-memedit="${m.id}">${av(m,36)}<span class="m">${esc(m.name)}${m.id===meId(t)?'<span class="tag me">本人</span>':''}</span>${CHV}</button>`).join('')}
   <button class="ycl" data-act="addMemSheet">${I.plus}新增成員${SCH}</button></div>
  <p class="cap">點成員可以改名、設成本人或移除。</p>
+ ${shareCard(t)}
  <div class="yl"><label class="yr"><span class="m">依每張收據當天匯率<small>今天 1 円 ≈ NT$${(r.auto||0).toFixed(4)}・每天更新</small></span><span class="sw"><input type="checkbox" data-act="dailyRate" ${r.manual?'':'checked'} aria-label="依每張收據當天匯率"><i></i></span></label>
   ${r.manual?`<div class="yr"><span class="m">整趟用同一個匯率<small>1 日圓 = 多少新台幣</small></span><input class="inp" id="mRate" inputmode="decimal" value="${r.manual}" style="width:104px;text-align:right"></div>`
   :`<button class="yr" data-act="manualOn"><span class="m">整趟用同一個匯率<small>例如照信用卡帳單的實際匯率</small></span><span class="yv">未設定</span>${CHV}</button>`}</div>
- <div class="yl" style="margin-top:24px"><button class="yr dng" data-act="delTrip">刪除這趟旅程</button></div>`}
+ <div class="yl" style="margin-top:24px">${t.shared&&!isOwner(t)?'<button class="yr dng" data-act="leaveShare">離開共同編輯</button>':'<button class="yr dng" data-act="delTrip">刪除這趟旅程</button>'}</div>`}
 function adv(){
  return `<div class="hdr"><button class="icb" data-go="settings" aria-label="返回">${I.back}</button><h1>進階</h1><span class="icb"></span></div>
  <div class="note warn" style="margin-bottom:14px">${I.info}<div>給開發者用的設定。在「設定 → 版本」連點 5 下會出現。</div></div>
@@ -735,10 +737,116 @@ function addMemSheet(){const t=trip();
 function memEditSheet(id){const t=trip(),m=mem(id),isMe=m.id===meId(t);
  sheet(`<div style="display:flex;align-items:center;gap:12px;margin-bottom:14px">${av(m,48)}<h3 style="margin:0">${esc(m.name)}</h3></div>
  <label class="field"><span>名字</span><input class="inp" id="mmN" value="${esc(m.name)}"></label>
- <div class="yl" style="box-shadow:none;border:1.5px solid var(--line)"><label class="yr"><span class="m">這位是本人<small>${isMe?'要換人的話，到另一位成員打開這個開關':'設成本人之後，用 Google 登入時會顯示你的頭貼'}</small></span><span class="sw"><input type="checkbox" id="mmMe" ${isMe?'checked disabled':''} aria-label="這位是本人"><i></i></span></label></div>
+ ${t.shared?(m.uid?`<p class="small muted" style="margin:0 0 4px">${m.uid===(acct()||{}).uid?'這是你，已用帳號加入共同編輯。':'這位旅伴已用自己的帳號加入共同編輯。'}</p>`:''):`<div class="yl" style="box-shadow:none;border:1.5px solid var(--line)"><label class="yr"><span class="m">這位是本人<small>${isMe?'要換人的話，到另一位成員打開這個開關':'設成本人之後，用 Google 登入時會顯示你的頭貼'}</small></span><span class="sw"><input type="checkbox" id="mmMe" ${isMe?'checked disabled':''} aria-label="這位是本人"><i></i></span></label></div>`}
  <button class="btn pri block" id="mmOk" style="margin-top:14px">完成</button>
- ${t.members.length>1?`<button class="btn ghost block dngt" data-x data-rmmem="${m.id}" style="margin-top:8px;border:0">移除這位成員</button>`:''}`,(s,c)=>{
-  s.querySelector('#mmOk').onclick=()=>{const v=s.querySelector('#mmN').value.trim();if(v)m.name=v;if(s.querySelector('#mmMe').checked)t.meId=m.id;save();c();render()}})}
+ ${t.members.length>1&&!m.uid?`<button class="btn ghost block dngt" data-x data-rmmem="${m.id}" style="margin-top:8px;border:0">移除這位成員</button>`:''}`,(s,c)=>{
+  s.querySelector('#mmOk').onclick=()=>{const v=s.querySelector('#mmN').value.trim();if(v)m.name=v;const me=s.querySelector('#mmMe');if(me&&me.checked)t.meId=m.id;save();c();render()}})}
+
+
+/* ---------- 2.1 shared trips (preview_shared) ---------- */
+const SKIPM=new Set(['receipts','cloud','shared','meId','meNamed','id']);
+function metaJson(t){const o={};for(const k in t)if(k[0]!=='_'&&!SKIPM.has(k))o[k]=t[k];return JSON.stringify(o)}
+const isOwner=t=>!!(t&&t._s&&S.settings.acct&&t._s.owner===S.settings.acct.uid);
+const rcode=()=>{const a=new Uint8Array(12);crypto.getRandomValues(a);return [...a].map(x=>(x%36).toString(36)).join('')+Date.now().toString(36).slice(-4)};
+const sdoc=(...p)=>cloud.F.doc(cloud.db,SCOL,...p);
+function saveLocal(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
+function startShared(){if(cloud.sunsub||!cloud.user)return;const {F}=cloud,me=cloud.user.uid;cloud.rsub=cloud.rsub||{};
+ cloud.sunsub=F.onSnapshot(F.query(F.collection(cloud.db,SCOL),F.where('editors','array-contains',me)),snap=>{let ch=false;
+  snap.docChanges().forEach(c=>{const id=c.doc.id;let t=S.trips.find(x=>x.id===id);
+   if(c.type==='removed'){if(snap.metadata.fromCache)return;if(t&&t.shared){t.shared=false;delete t._s;delete t._rh;delete t._mh;ch=true;setTimeout(()=>toast(`你已不在「${t.name}」的共同編輯裡，手機上留有一份副本`),300)}if(cloud.rsub[id]){cloud.rsub[id]();delete cloud.rsub[id]}return}
+   const d=c.doc.data()||{};if(!t){t={id,name:d.name||'旅程',start:'',end:'',members:[],receipts:[],repaid:[],rate:newRate(),shared:true,_rh:{},meNamed:true};S.trips.push(t);ch=true}
+   t.shared=true;t.cloud=false;t._s={owner:d.owner,editors:d.editors||[],code:d.code};t._rh=t._rh||{};
+   if(d.meta){const h=hashStr(d.meta),lh=hashStr(metaJson(t));if(h!==t._mh&&(lh===t._mh||!t._mh)){try{Object.assign(t,JSON.parse(d.meta));t._mh=h;ch=true}catch(e){}}}
+   if(!cloud.rsub[id])cloud.rsub[id]=F.onSnapshot(F.collection(cloud.db,SCOL,id,'r'),rs=>applyReceipts(id,rs),e=>console.warn('r',e));
+   ch=true});
+  if(ch){if(!S.trips.some(x=>x.id===S.cur))S.cur=S.trips[0]?S.trips[0].id:null;saveLocal();rerender()}
+ },e=>{console.warn('shared',e);cloud.err=fbErr(e)})}
+function applyReceipts(id,rs){const t=S.trips.find(x=>x.id===id);if(!t||!t.shared)return;t._rh=t._rh||{};let ch=false;
+ rs.docChanges().forEach(c=>{const rid=c.doc.id,i=t.receipts.findIndex(r=>r.id===rid),loc=t.receipts[i],lh=loc?hashStr(JSON.stringify(loc)):null;
+  if(c.type==='removed'){if(rs.metadata.hasPendingWrites)return;if(loc&&lh===t._rh[rid]){t.receipts.splice(i,1);ch=true}delete t._rh[rid];return}
+  const d=c.doc.data()||{};if(!d.json)return;const h=hashStr(d.json);if(t._rh[rid]===h&&lh===h)return;
+  if(loc&&t._rh[rid]&&lh!==t._rh[rid])return;   // this phone has an unsent edit of this receipt: it wins and gets sent
+  let r;try{r=JSON.parse(d.json)}catch(e){return}
+  if(i>=0)t.receipts[i]=r;else t.receipts.push(r);t._rh[rid]=h;ch=true});
+ if(ch){saveLocal();rerender()}}
+function stopShared(){if(cloud.sunsub){cloud.sunsub();cloud.sunsub=null}if(cloud.rsub){Object.values(cloud.rsub).forEach(f=>{try{f()}catch(e){}});cloud.rsub={}}clearTimeout(cloud.stimer)}
+function pushSharedSoon(ms=700){clearTimeout(cloud.stimer);cloud.stimer=setTimeout(pushShared,ms)}
+function pushShared(){if(!cloudOn()||!cloud.F)return;const {F}=cloud,me=cloud.user.uid,now=Date.now();
+ for(const t of S.trips.filter(x=>x.shared&&x._s)){t._rh=t._rh||{};
+  const mj=metaJson(t),mh=hashStr(mj);
+  if(mh!==t._mh){const old=t._mh;t._mh=mh;F.updateDoc(sdoc(t.id),{meta:mj,name:t.name,at:now}).catch(e=>{t._mh=old;sErr(e)})}
+  const seen={};
+  for(const r of t.receipts){seen[r.id]=1;const j=JSON.stringify(r),h=hashStr(j);if(t._rh[r.id]===h)continue;const old=t._rh[r.id];t._rh[r.id]=h;
+   F.setDoc(sdoc(t.id,'r',r.id),{json:j,at:now,by:me}).catch(e=>{if(old)t._rh[r.id]=old;else delete t._rh[r.id];sErr(e)})}
+  for(const rid of Object.keys(t._rh)){if(seen[rid])continue;const old=t._rh[rid];delete t._rh[rid];F.deleteDoc(sdoc(t.id,'r',rid)).catch(e=>{t._rh[rid]=old;sErr(e)})}}
+ saveLocal()}
+function sErr(e){console.warn('shared write',e);cloud.err=fbErr(e);if(e&&e.code==='permission-denied')toast('沒有權限修改這趟共同編輯的旅程');}
+async function startShare(){const t=trip();
+ if(!acct()){loginSheet();return}if(!cloudOn()){toast(cloud.status==='verify'?'Email 驗證後才能共同編輯':'正在連線，請稍後再試');return}
+ if(!navigator.onLine){toast('需要網路才能開始共同編輯');return}
+ const {F}=cloud,u=cloud.user,a=acct();
+ try{localStorage.setItem(KEY+'.bak.'+t.id,JSON.stringify(t))}catch(e){}
+ const me=t.members.find(m=>m.id===meId(t));if(me){me.uid=u.uid;if(a.photo)me.photo=a.photo}
+ const code=rcode(),now=Date.now(),mj=metaJson(t);toast('設定中…');
+ try{const b=F.writeBatch(cloud.db);b.set(sdoc(t.id),{owner:u.uid,editors:[u.uid],code,name:t.name,meta:mj,at:now});
+  const rh={};t.receipts.forEach(r=>{const j=JSON.stringify(r);rh[r.id]=hashStr(j);b.set(sdoc(t.id,'r',r.id),{json:j,at:now,by:u.uid})});
+  await Promise.race([b.commit(),new Promise((_,no)=>setTimeout(()=>no(new Error('timeout')),15000))]);
+  const wasCloud=t.cloud;t.cloud=false;t.shared=true;t.meNamed=true;t._s={owner:u.uid,editors:[u.uid],code};t._mh=hashStr(mj);t._rh=rh;
+  if(wasCloud)cloudDel(t.id);saveLocal();startShared();render();inviteTripSheet(t)}
+ catch(e){if(me){delete me.uid;delete me.photo}toast('沒有設定成功：'+(e.message==='timeout'?'網路太慢，請再試一次':fbErr(e)))}}
+function inviteLink(t){return location.origin+location.pathname+'#j='+t.id+'.'+t._s.code}
+function inviteTripSheet(t){if(!t._s)return;const link=inviteLink(t),txt=`一起記帳：加入「${t.name}」，點連結、登入後就能一起記帳 👉 ${link}`;
+ sheet(`<h3>邀請旅伴一起記帳</h3><p class="small muted" style="margin:-4px 0 12px">把連結傳給這趟的旅伴。旅伴點開、登入後選自己是哪一位，之後大家記的帳會自動同步。</p>
+ <div class="inp" style="word-break:break-all;font-size:13px;margin-bottom:12px">${esc(link)}</div>
+ <button class="btn pri block" id="ivShare">分享連結</button><button class="btn ghost block" id="ivCopy" style="margin-top:8px">複製連結</button>
+ <p class="small muted" style="margin:12px 0 0">只傳給這趟的旅伴：拿到連結的人登入後都能看到和修改這趟旅程的帳。</p>`,(s,c)=>{
+  s.querySelector('#ivShare').onclick=async()=>{try{if(navigator.share){await navigator.share({text:txt});return}}catch(e){if(e.name==='AbortError')return}copyTxt(txt)};
+  s.querySelector('#ivCopy').onclick=()=>copyTxt(txt)})}
+function copyTxt(x){(navigator.clipboard?navigator.clipboard.writeText(x):Promise.reject()).then(()=>toast('已複製，可以貼到 LINE')).catch(()=>{const ta=document.createElement('textarea');ta.value=x;document.body.appendChild(ta);ta.select();try{document.execCommand('copy');toast('已複製，可以貼到 LINE')}catch(e){toast('請長按連結複製')}ta.remove()})}
+function shareCard(t){const a=acct();
+ if(!t.shared)return `<div class="yl"><div class="yr"><span class="m"><b>和旅伴一起記帳</b><small>旅伴登入後，大家記的帳會自動同步到每個人的手機。${a?'':'需要先登入。'}</small></span></div><button class="ycl" data-act="startShare">${HI.people}開始共同編輯${SCH}</button></div>`;
+ const ppl=t.members.filter(m=>m.uid),own=isOwner(t);
+ return `<div class="yl"><div class="yr"><span class="m"><b>和旅伴一起記帳</b><small>共同編輯中・${(t._s.editors||[]).length} 人已加入・收據會自動同步</small></span></div>
+  ${ppl.map(m=>`<div class="yr">${av(m,32)}<span class="m">${esc(m.name)}${m.uid===t._s.owner?'<small>建立者</small>':''}</span>${own&&m.uid!==a.uid?`<button class="btn sm ghost" data-kick="${m.uid}">移出</button>`:''}</div>`).join('')}
+  <button class="ycl" data-act="inviteTrip">${I.plus}邀請旅伴${SCH}</button></div>`}
+function kickEditor(t,u){const m=t.members.find(x=>x.uid===u);ask(`把 ${esc(m?m.name:'這位旅伴')} 移出共同編輯？他的手機會留一份目前的副本，但之後不會再同步。他記過的帳會留在這趟旅程裡。`,'移出',async()=>{
+ const {F}=cloud;if(m){delete m.uid;delete m.photo}const mj=metaJson(t);
+ try{await F.updateDoc(sdoc(t.id),{editors:F.arrayRemove(u),meta:mj,name:t.name,at:Date.now()});t._mh=hashStr(mj);saveLocal();render();toast('已移出')}catch(e){toast('沒有移出成功：'+fbErr(e))}},true)}
+async function leaveShare(t){const {F}=cloud;if(!cloudOn()){toast('需要登入和網路');return}
+ try{await F.updateDoc(sdoc(t.id),{editors:F.arrayRemove(cloud.user.uid)});if(cloud.rsub&&cloud.rsub[t.id]){cloud.rsub[t.id]();delete cloud.rsub[t.id]}t.shared=false;delete t._s;delete t._rh;delete t._mh;saveLocal();go('home');toast('已離開共同編輯，手機上留有副本')}catch(e){toast('沒有離開成功：'+fbErr(e))}}
+function delSharedTrip(t){
+ if(!isOwner(t)){ask(`從這支手機刪除「${esc(t.name)}」？你會離開共同編輯，其他旅伴的帳不受影響。`,'刪除',async()=>{await leaveShare(t);S.trips=S.trips.filter(x=>x.id!==t.id);S.cur=S.trips[0]?S.trips[0].id:null;saveLocal();go(S.trips.length?'home':'welcome')},true);return}
+ ask(`刪除「${esc(t.name)}」？所有旅伴都會失去這趟共同編輯的旅程（他們的手機會留一份副本），刪除後無法復原。`,'刪除',async()=>{const {F}=cloud;
+  try{const ids=Object.keys(t._rh||{}).concat(t.receipts.map(r=>r.id));const uniq=[...new Set(ids)];
+   for(let i=0;i<uniq.length;i+=400){const b=F.writeBatch(cloud.db);uniq.slice(i,i+400).forEach(id=>b.delete(sdoc(t.id,'r',id)));await b.commit()}
+   await F.deleteDoc(sdoc(t.id));stopShared();S.trips=S.trips.filter(x=>x.id!==t.id);S.cur=S.trips[0]?S.trips[0].id:null;saveLocal();startShared();go(S.trips.length?'home':'welcome');toast('已刪除')}
+  catch(e){toast('沒有刪除成功：'+fbErr(e))}},true)}
+let joining=false;
+async function joinFlow(){const J=S.settings.pendingJoin;if(!J||joining)return;
+ const done=()=>{delete S.settings.pendingJoin;saveLocal()};
+ const have=S.trips.find(t=>t.id===J.tid&&t.shared);if(have){done();S.cur=have.id;saveLocal();go('home');toast('你已經在這趟共同編輯的旅程裡');return}
+ if(!acct()||!cloud.user){sheet(`<h3>加入旅伴的旅程</h3><p class="small muted" style="margin:-4px 0 14px">旅伴邀請你一起記帳。先登入，就能看到這趟旅程，你記的帳也會同步給大家。</p><button class="btn pri block" id="jLogin">登入後加入</button><button class="btn ghost block" data-x id="jNo" style="margin-top:8px">先不要</button>`,(s,c)=>{s.querySelector('#jLogin').onclick=()=>{c();setTimeout(loginSheet,250)};s.querySelector('#jNo').onclick=()=>done()});return}
+ if(!cloudOn()){toast(cloud.status==='verify'?'Email 驗證後才能加入旅伴的旅程':'正在連線…');return}
+ joining=true;toast('加入中…');const {F}=cloud,u=cloud.user,a=acct();
+ try{let snap=null;
+  try{snap=await F.getDocFromServer(sdoc(J.tid))}catch(e){if(e.code!=='permission-denied')throw e}
+  if(!snap||!(snap.data().editors||[]).includes(u.uid)){await F.updateDoc(sdoc(J.tid),{editors:F.arrayUnion(u.uid),joinTry:J.code});snap=await F.getDocFromServer(sdoc(J.tid))}
+  const d=snap.data(),meta=JSON.parse(d.meta||'{}'),ms=meta.members||[];done();joining=false;
+  const mine=ms.find(m=>m.uid===u.uid);if(mine){finishJoin(J.tid);return}
+  const free=ms.filter(m=>!m.uid);
+  sheet(`<h3>你是「${esc(meta.name||d.name)}」的哪一位？</h3><p class="small muted" style="margin:-4px 0 12px">選了之後，這位成員就是你，你的帳號頭貼也會顯示在旅伴的手機上。</p>
+   <div class="yl" style="box-shadow:none;border:1.5px solid var(--line)">${free.map(m=>`<button class="yr" data-pickme="${m.id}">${av(m,32)}<span class="m">${esc(m.name)}</span>${CHV}</button>`).join('')}
+   <button class="yr" data-pickme="_new"><span class="m"><b>我是新成員</b><small>用「${esc(shortName(a.name)||'新成員')}」加入名單</small></span>${CHV}</button></div>`,(s,c)=>{
+   s.querySelectorAll('[data-pickme]').forEach(b=>b.onclick=async()=>{b.disabled=true;
+    try{const fresh=(await F.getDocFromServer(sdoc(J.tid))).data(),m2=JSON.parse(fresh.meta||'{}');m2.members=m2.members||[];
+     m2.members.forEach(x=>{if(x.uid===u.uid){delete x.uid;delete x.photo}});
+     let tgt=b.dataset.pickme==='_new'?null:m2.members.find(x=>x.id===b.dataset.pickme);
+     if(!tgt){tgt={id:uid(),name:shortName(a.name)||(a.email||'新成員').split('@')[0],color:COLORS[m2.members.length%COLORS.length]};m2.members.push(tgt)}
+     tgt.uid=u.uid;if(a.photo)tgt.photo=a.photo;
+     await F.updateDoc(sdoc(J.tid),{meta:JSON.stringify(m2),at:Date.now()});c();finishJoin(J.tid)}
+    catch(e){b.disabled=false;toast('沒有成功：'+fbErr(e))}})})}
+ catch(e){joining=false;done();sheet(`<h3>沒辦法加入</h3><p class="muted">${e.code==='permission-denied'?'這個邀請連結已經失效，或旅程已被刪除。請旅伴重新傳一次邀請連結。':'連不上雲端（'+esc(fbErr(e))+'）。請確認有網路，再點一次旅伴傳來的連結。'}</p><button class="btn pri block" data-x>知道了</button>`)}}
+function finishJoin(tid){startShared();const wait=(n)=>{const t=S.trips.find(x=>x.id===tid);if(t){S.cur=tid;saveLocal();go('home');toast('已加入，大家記的帳會自動同步')}else if(n<20)setTimeout(()=>wait(n+1),300);else toast('已加入，旅程同步中…')};wait(0)}
 
 /* ---------- sheets, toast ---------- */
 function sheet(html,bind){
@@ -1128,6 +1236,7 @@ document.addEventListener('click',e=>{
  if(d.refclr){t.receipts.find(y=>y.id===d.refclr).refGot=null;save();render();return}
  if(d.renmem){const m=mem(d.renmem);sheet(`<h3>改名</h3><input class="inp" id="rnV" value="${esc(m.name)}"><button class="btn pri block" id="rnOk" style="margin-top:12px">完成</button>${m.id!==meId(t)?'<button class="btn ghost block" id="rnMe" style="margin-top:8px">這位是我</button><p class="small muted" style="margin:6px 0 0">標成「我」的成員，用 Google 登入時會顯示你的 Google 頭貼。</p>':''}`,(s,c)=>{const me=s.querySelector('#rnMe');if(me)me.onclick=()=>{t.meId=m.id;save();c();render();toast(`已把 ${m.name} 設成你`)};s.querySelector('#rnOk').onclick=()=>{const v=s.querySelector('#rnV').value.trim();if(v){m.name=v;save()}c();render()}});return}
  if(d.memedit){memEditSheet(d.memedit);return}
+ if(d.kick){kickEditor(t,d.kick);return}
  if(b.id==='verTap'){clearTimeout(ui.vtT);ui.vt=(ui.vt||0)+1;ui.vtT=setTimeout(()=>ui.vt=0,1500);if(ui.vt>=5){ui.vt=0;go('adv')}return}
  if(d.rmmem){const used=t.receipts.some(x=>x.payers.some(p=>p.m===d.rmmem)||x.items.some(i=>i.who.includes(d.rmmem)));
   if(used){sheet(`<h3>還不能移除 ${esc(mem(d.rmmem).name)}</h3><p class="muted">他還有付過的收據或負責的品項。請先到那些收據把品項改給別人、付款人換人，再回來移除。</p><button class="btn pri block" data-x>知道了</button>`);return}
@@ -1185,10 +1294,13 @@ document.addEventListener('click',e=>{
   case 'import':sheet(`<h3>還原備份</h3><label class="btn ghost block" style="margin-bottom:10px">選擇備份檔<input type="file" id="impF" accept=".json,application/json" hidden></label><textarea class="inp" id="impT" placeholder="或把複製的備份貼在這裡"></textarea><button class="btn pri block" id="impGo" style="margin-top:10px">還原</button>`,(s,c)=>{s.querySelector('#impF').onchange=async e=>{const f=e.target.files[0];if(f)s.querySelector('#impT').value=await f.text()};s.querySelector('#impGo').onclick=()=>{try{const x=JSON.parse(s.querySelector('#impT').value);if(!x.trips)throw 0;const k=S.settings.key,ac=S.settings.acct,ua=S.settings.uploadAsked,keep=S.trips.filter(t=>t.cloud);S=x;migrate();if(!S.settings.key)S.settings.key=k;
    S.trips.forEach(t=>{delete t.cloud;delete t._h;delete t._at;delete t._dirty;delete t._mt;delete t._hd});if(ac){S.settings.acct=ac;S.settings.uploadAsked=ua;keep.forEach(t=>{if(!S.trips.some(y=>y.id===t.id))S.trips.push(t)})}else delete S.settings.acct;
    save();c();go('home');toast(cloudOn()?'已還原：還原的旅程只在這支手機，可到設定存到雲端':'已還原')}catch(err){toast('這段文字不是有效的備份')}}});break;
-  case 'delTrip':ask(`刪除「${esc(t.name)}」和它的 ${t.receipts.length} 張收據？${t.cloud?'雲端上的這趟旅程也會一起刪除，':''}刪除後無法復原。`,'刪除',()=>{if(t.cloud)cloudDel(t.id);S.trips=S.trips.filter(x=>x.id!==t.id);
+  case 'delTrip':if(t.shared){delSharedTrip(t);break}ask(`刪除「${esc(t.name)}」和它的 ${t.receipts.length} 張收據？${t.cloud?'雲端上的這趟旅程也會一起刪除，':''}刪除後無法復原。`,'刪除',()=>{if(t.cloud)cloudDel(t.id);S.trips=S.trips.filter(x=>x.id!==t.id);
    S.cur=S.trips[0]?S.trips[0].id:null;save();go('home');toast('已刪除')},true);break;
   case 'wipe':wipeSheet(false);break;
   case 'privacy':privacySheet();break;
+  case 'startShare':startShare();break;
+  case 'inviteTrip':inviteTripSheet(t);break;
+  case 'leaveShare':ask(`離開「${esc(t.name)}」的共同編輯？這支手機會留下一份目前的副本，但之後不會再同步。`,'離開',()=>leaveShare(t),true);break;
   case 'addMemSheet':addMemSheet();break;
   case 'manualOn':t.rate.manual=+(t.rate.auto||0.2).toFixed(4);save();render();setTimeout(()=>{const x=$('#mRate');if(x){x.focus();x.select()}},50);break;
   case 'copyProd':{let p=null;try{p=JSON.parse(localStorage.getItem('jascan.v1'))}catch(e){}if(!p||!p.trips||!p.trips.length){toast('在這支手機的這個瀏覽器裡找不到正式版的資料');break}
@@ -1241,8 +1353,8 @@ function onUser(u){
  cloud.user=u;const g=(u.providerData[0]||{});
  S.settings.acct={uid:u.uid,email:u.email||'',name:u.displayName||g.displayName||'',photo:u.photoURL||'',provider:g.providerId||'password'};
  if(isPw(u)&&!u.emailVerified){cloud.status='verify';save();rerender();return}
- save();startSync()}
-function startSync(){if(cloud.unsub||!cloud.user)return;const {F}=cloud;cloud.status='syncing';cloud.first=false;rerender();
+ save();startSync();if(S.settings.pendingJoin)setTimeout(joinFlow,300)}
+function startSync(){try{startShared()}catch(e){}if(cloud.unsub||!cloud.user)return;const {F}=cloud;cloud.status='syncing';cloud.first=false;rerender();
  cloud.unsub=F.onSnapshot(F.collection(cloud.db,COL,cloud.user.uid,'trips'),{includeMetadataChanges:true},snap=>{
   let changed=false;
   snap.docChanges().forEach(ch=>{const id=ch.doc.id,i=S.trips.findIndex(x=>x.id===id),loc=S.trips[i];
@@ -1258,7 +1370,7 @@ function startSync(){if(cloud.unsub||!cloud.user)return;const {F}=cloud;cloud.st
   if(!snap.metadata.fromCache&&!cloud.first){cloud.first=true;pushSoon(0);setTimeout(offerUpload,400)}
   rerender();
  },e=>{cloud.status='error';cloud.err=fbErr(e);stopSync();rerender()})}
-function stopSync(){if(cloud.unsub){cloud.unsub();cloud.unsub=null}clearTimeout(cloud.timer)}
+function stopSync(){stopShared();if(cloud.unsub){cloud.unsub();cloud.unsub=null}clearTimeout(cloud.timer)}
 function pushSoon(ms=800){clearTimeout(cloud.timer);cloud.timer=setTimeout(pushNow,ms)}
 async function pushNow(){if(!cloudOn())return;const {F}=cloud,uid=cloud.user.uid;
  for(const t of S.trips.filter(x=>x.cloud&&x._dirty)){const json=tripJson(t),at=Math.max(Date.now(),(t._at||0)+1);
@@ -1273,7 +1385,7 @@ function acctAvatar(a,size=30){a=a||acct();if(!a)return'';const n=(a.name||a.ema
  return a.photo?`<img class="aav" src="${esc(a.photo)}" alt="" referrerpolicy="no-referrer" style="width:${size}px;height:${size}px">`:`<span class="aav" style="width:${size}px;height:${size}px;font-size:${Math.round(size*.45)}px">${esc(n[0].toUpperCase())}</span>`}
 function acctCard(){const a=acct(),u=cloud.user;
  if(!a)return `<section class="card" data-acctcard><h2>${ht('people','帳號與雲端')}</h2><p class="small muted" style="margin:0 0 12px">登入後，旅程會存到雲端：換手機或手機遺失也不會不見。不登入也可以照常使用。</p><button class="btn pri block" data-act="login">登入或註冊</button></section>`;
- const local=S.trips.filter(t=>!t.cloud).length;
+ const local=S.trips.filter(t=>!t.cloud&&!t.shared).length;
  return `<section class="card" data-acctcard><h2>${ht('people','帳號與雲端')}</h2>
  <div class="setrow">${acctAvatar(a,40)}<span class="f"><b>${esc(a.name||a.email)}</b><small>${a.name?esc(a.email)+'・':''}${a.provider==='google.com'?'Google 帳號':'Email 帳號'}</small></span></div>
  <div class="setrow"><span class="dot ${cloud.status}"></span><span class="f small">${esc(syncLine())}</span>${cloud.status==='relogin'?'<button class="btn sm soft" data-act="login">重新登入</button>':''}${cloud.status==='error'?'<button class="btn sm ghost" data-act="cloudRetry">再試一次</button>':''}</div>
@@ -1313,8 +1425,8 @@ function emailSheet(mode){const up=mode==='up';fbLoad().catch(()=>{});
     else{await A.signInWithEmailAndPassword(cloud.auth,em,pw);c();toast('已登入')}
    }catch(e){msg(fbErr(e));gob.disabled=false;gob.textContent=up?'註冊':'登入'}}})}
 // after the first sign-in on a phone that already has trips: offer to store them in the cloud
-function offerUpload(){const L=S.trips.filter(t=>!t.cloud);if(!L.length||!cloudOn()||S.settings.uploadAsked===cloud.user.uid)return;if(document.querySelector('.scrim:not(.closing)')){setTimeout(offerUpload,800);return}S.settings.uploadAsked=cloud.user.uid;save();uploadSheet()}
-function uploadSheet(){const L=S.trips.filter(t=>!t.cloud);if(!L.length)return;
+function offerUpload(){const L=S.trips.filter(t=>!t.cloud&&!t.shared);if(!L.length||!cloudOn()||S.settings.uploadAsked===cloud.user.uid)return;if(document.querySelector('.scrim:not(.closing)')){setTimeout(offerUpload,800);return}S.settings.uploadAsked=cloud.user.uid;save();uploadSheet()}
+function uploadSheet(){const L=S.trips.filter(t=>!t.cloud&&!t.shared);if(!L.length)return;
  sheet(`<h3>把手機裡的旅程存到雲端？</h3><p class="small muted" style="margin:-4px 0 12px">存到雲端後，換手機登入同一個帳號也看得到。沒勾的旅程會繼續只留在這支手機上。</p>
  ${L.map(t=>`<label class="setrow" style="cursor:pointer"><input type="checkbox" class="upck" value="${t.id}" checked style="width:20px;height:20px"><span class="f"><b>${esc(t.name)}</b><small>${fmtShort(t.start,true)} – ${fmtShort(t.end)}・${t.receipts.length} 張收據</small></span></label>`).join('')}
  <div style="display:flex;gap:10px;margin-top:12px"><button class="btn ghost" style="flex:1" data-x>先不要</button><button class="btn pri" style="flex:1" id="upGo">存到雲端</button></div>`,(s,c)=>{
@@ -1324,7 +1436,7 @@ async function doLogout(){const {F}=cloud;
  catch(e){if(S.trips.some(t=>t.cloud&&t._dirty)||e.message==='wait'){ask('還有資料沒同步到雲端（可能沒有網路）。現在登出，這些修改會遺失。確定要登出嗎？','仍要登出',()=>finishLogout(),true);return}}
  finishLogout()}
 async function finishLogout(){stopSync();try{if(cloud.A)await cloud.A.signOut(cloud.auth)}catch(e){}
- cloud.user=null;cloud.status='off';S.trips=S.trips.filter(t=>!t.cloud);S.cur=S.trips[0]?S.trips[0].id:null;delete S.settings.acct;delete S.settings.uploadAsked;save();ui.view=S.trips.length?'home':'welcome';render();toast('已登出，雲端旅程已從這支手機移除')}
+ cloud.user=null;cloud.status='off';S.trips=S.trips.filter(t=>!t.cloud&&!t.shared);S.cur=S.trips[0]?S.trips[0].id:null;delete S.settings.acct;delete S.settings.uploadAsked;save();ui.view=S.trips.length?'home':'welcome';render();toast('已登出，雲端旅程已從這支手機移除')}
 function delAcctSheet(){const a=acct(),pw=a&&a.provider==='password';
  sheet(`<h3>刪除帳號？</h3><p class="small" style="margin:-4px 0 10px">雲端上的旅程會<b>全部刪除</b>，而且無法復原。這支手機上的旅程會留下來，改成只存在手機（不再同步）。建議先備份。</p>
  <button class="btn ghost block" id="dBk" style="margin-bottom:10px">先下載備份</button>
@@ -1347,6 +1459,7 @@ fetchRate();
 try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist().then(ok=>{S.settings.persisted=ok;save()})}catch(e){}
 render();
 if(INVITED)setTimeout(()=>toast('掃描功能已設定好，可以開始使用'),300);
+if(S.settings.pendingJoin)setTimeout(joinFlow,500);
 if(!S.settings.v1Ready&&S.trips.length)setTimeout(()=>wipeSheet(true),400);
 
 }
