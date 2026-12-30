@@ -729,7 +729,7 @@ function privacySheet(){
  sheet(`<h3>隱私權說明</h3>
  <p><b>你的帳存在哪裡</b><br><span class="small">旅程和收據存在這支手機裡。登入後，也會存到你自己的雲端帳號，只有你登入時讀得到。</span></p>
  <p><b>掃描收據時</b><br><span class="small">收據照片會傳給 Google 的 Gemini 辨識文字，依 Google 的服務條款處理。App 本身不會把照片存到別的地方。</span></p>
- <p><b>使用記錄（試用版）</b><br><span class="small">為了改善設計，試用版會用 Microsoft Clarity 記錄操作過程，例如點了哪裡、怎麼滑動。畫面上的文字和數字都會被遮住，不會記錄金鑰。</span></p>
+ <p><b>使用記錄（試用版）</b><br><span class="small">為了改善設計，試用版會用 Microsoft Clarity 記錄操作過程，例如點了哪裡、怎麼滑動。金額等數字和 Email 會被遮住，但店名、成員名字等文字可能會被記錄。輸入框裡的內容（例如金鑰、密碼）一律不會被記錄。</span></p>
  <button class="btn pri block" data-x>知道了</button>`)}
 function addMemSheet(){const t=trip();
  sheet(`<h3>新增成員</h3><label class="field"><span>名字</span><input class="inp" id="amN" placeholder="例如：小美"></label><button class="btn pri block" id="amOk">加入</button>`,(s,c)=>{const inp=s.querySelector('#amN');setTimeout(()=>inp.focus(),300);
