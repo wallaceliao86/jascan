@@ -1085,7 +1085,11 @@ function toDraft(o,model){
  Object.assign(r,{storeJa:String(o.store_ja||''),store:tidy(o.store_zh)||String(o.store_ja||''),printed:num(o.total)||null,taxFree:['yes','maybe','dfs'].includes(o.tax_free)?o.tax_free:'no',cat:CATK.includes(o.category)&&o.category!=='other'?o.category:null,photos:ui.photos.length,_scan:true,_model:model,_warn:[...(o.warnings||[])].map(tidy).filter(Boolean)});
  if(/^\d{4}-\d{2}-\d{2}$/.test(o.date||''))r.date=o.date;if(/^\d{1,2}:\d{2}$/.test(o.time||''))r.time=o.time.padStart(5,'0');
  if(o.currency&&o.currency!=='JPY')r._warn.unshift('這張收據看起來不是日圓（'+o.currency+'），金額會被當成日圓計算');
- fixTotal(r);if(r.printed&&r.printed!==r.total)r._warn.push('品項加總和收據合計不一致');
+ fixTotal(r);
+ // AI 有時漏讀「外税」另外加的消費稅：差額剛好像 8%～10% 的稅時自動補上
+ if(r.printed&&r.printed>r.total&&r.total>0&&!r.adjust.some(x=>x.amt>0&&/税|稅/.test(x.label))){const g=r.printed-r.total,b=r.total,exact=[.1,.08].some(k=>[Math.floor(b*k),Math.round(b*k),Math.ceil(b*k)].includes(g)),near=g>=Math.floor(b*.08)-2&&g<=Math.ceil(b*.1)+2;
+  if(exact||(o.tax_mode==='excluded'&&near)){r.adjust.push({label:'消費稅（外税）',amt:g,items:null});fixTotal(r);r._warn.push('AI 沒讀到另外加的消費稅，已依收據合計自動補上 ¥'+g.toLocaleString()+'，請對照紙本確認')}}
+ if(r.printed&&r.printed!==r.total)r._warn.push('品項加總和收據合計不一致');
  const pt=allocate(r).pretax;if(r.taxFree==='maybe'&&pt<5000)r.taxFree='no';if(r.taxFree==='yes'&&pt<5000)r._warn.push('未稅金額不到 ¥5,000，可能無法退稅，請確認');
  return r;
 }
