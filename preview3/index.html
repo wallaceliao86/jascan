@@ -1074,6 +1074,19 @@ function readReceipt(images,o={}){
 const num=v=>{const n=parseInt(String(v??'').replace(/[^\d-]/g,''));return isNaN(n)?0:n};
 const ODD=/[Ѐ-ӿ֐-ۿऀ-෿฀-໿ᄀ-ᇿ가-힯]+/g;
 const tidy=v=>String(v??'').replace(ODD,' ').replace(/\s{2,}/g,' ').trim();
+// 從品項和折扣推算「外税」應加的消費稅；跟差額 g 對得上就回傳要補的調整行，否則回傳 null
+function guessTax(r,g,excl){
+ const T=[8,10],base={8:0,10:0},ids={8:[],10:[]};
+ r.items.forEach(i=>{if(T.includes(i.tax)){base[i.tax]+=+i.price||0;ids[i.tax].push(i.id)}});
+ const raw={...base},b2={...base};
+ r.adjust.forEach(a=>{const it=adjIds(a);if(!it||!it.length)return;const sel=r.items.filter(i=>it.includes(i.id)&&T.includes(i.tax));const s=sel.reduce((x,i)=>x+(+i.price||0),0);if(s>0)sel.forEach(i=>b2[i.tax]+=a.amt*(+i.price||0)/s)});
+ const whole=r.adjust.filter(a=>!(adjIds(a)||[]).length).reduce((x,a)=>x+a.amt,0),bs=b2[8]+b2[10];
+ const b3={...b2};if(whole&&bs>0)T.forEach(k=>b3[k]+=whole*b2[k]/bs);
+ const lines=tx=>{const L=T.filter(k=>tx[k]>0).map(k=>({label:`消費稅 ${k}%（外税）`,amt:tx[k],items:T.filter(q=>base[q]>0).length>1?ids[k]:null}));return L.length?L:null};
+ for(const B of [b3,b2,raw])for(const f of [Math.floor,Math.round,Math.ceil]){const tx={8:f(B[8]*.08),10:f(B[10]*.1)};if(tx[8]+tx[10]===g)return lines(tx)}
+ // 對不上時：只有 AI 判斷是「外税」，而且差額落在 8%～10% 之間，才補成一行
+ const tb=b3[8]+b3[10];if(excl&&tb>0&&g>=Math.floor(tb*.08)-2&&g<=Math.ceil(tb*.1)+2)return [{label:'消費稅（外税）',amt:g,items:null}];
+ return null}
 function toDraft(o,model){
  const t=trip(),r=newDraft(false);
  r.items=[];r.adjust=[];
@@ -1086,9 +1099,9 @@ function toDraft(o,model){
  if(/^\d{4}-\d{2}-\d{2}$/.test(o.date||''))r.date=o.date;if(/^\d{1,2}:\d{2}$/.test(o.time||''))r.time=o.time.padStart(5,'0');
  if(o.currency&&o.currency!=='JPY')r._warn.unshift('這張收據看起來不是日圓（'+o.currency+'），金額會被當成日圓計算');
  fixTotal(r);
- // AI 有時漏讀「外税」另外加的消費稅：差額剛好像 8%～10% 的稅時自動補上
- if(r.printed&&r.printed>r.total&&r.total>0&&!r.adjust.some(x=>x.amt>0&&/税|稅/.test(x.label))){const g=r.printed-r.total,b=r.total,exact=[.1,.08].some(k=>[Math.floor(b*k),Math.round(b*k),Math.ceil(b*k)].includes(g)),near=g>=Math.floor(b*.08)-2&&g<=Math.ceil(b*.1)+2;
-  if(exact||(o.tax_mode==='excluded'&&near)){r.adjust.push({label:'消費稅（外税）',amt:g,items:null});fixTotal(r);r._warn.push('AI 沒讀到另外加的消費稅，已依收據合計自動補上 ¥'+g.toLocaleString()+'，請對照紙本確認')}}
+ // AI 有時漏讀「外税」另外加的消費稅：依每個品項的稅率（8%／10%）算出應有的稅，跟收據合計的差額完全對得上才自動補上
+ if(r.printed&&r.printed>r.total&&r.total>0&&!r.adjust.some(x=>x.amt>0&&/税|稅/.test(x.label))){const g=r.printed-r.total;const fix=guessTax(r,g,o.tax_mode==='excluded');
+  if(fix){fix.forEach(x=>r.adjust.push(x));fixTotal(r);r._warn.push('AI 沒讀到另外加的消費稅，已依每項稅率自動補上 ¥'+g.toLocaleString()+'，請對照紙本確認')}}
  if(r.printed&&r.printed!==r.total)r._warn.push('品項加總和收據合計不一致');
  const pt=allocate(r).pretax;if(r.taxFree==='maybe'&&pt<5000)r.taxFree='no';if(r.taxFree==='yes'&&pt<5000)r._warn.push('未稅金額不到 ¥5,000，可能無法退稅，請確認');
  return r;
